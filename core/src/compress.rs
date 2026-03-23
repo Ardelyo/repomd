@@ -154,7 +154,14 @@ fn compress_logic(content: &str, extension: Option<&str>, level: u8) -> String {
         return cleaned.to_string();
     }
     
-    // Level 3-4: signatures + docstrings (Fallback for semantic summary in Phase 1)
+    // Level 3-4: signatures + docstrings
+    // Use Tree-sitter for high-fidelity extraction on supported languages if Level 4 (Ultra)
+    if level == 4 {
+        if let Some(semantic) = tree_sitter_compress(content, extension) {
+            return format!("// [Semantic Summary]\n{}", semantic);
+        }
+    }
+
     let mut signatures = Vec::new();
     let ext = extension.unwrap_or("");
     
@@ -192,12 +199,173 @@ fn compress_logic(content: &str, extension: Option<&str>, level: u8) -> String {
 }
 
 fn compress_test(content: &str, extension: Option<&str>, level: u8) -> String {
-    // For Phase 1, just use the logic compression (Level 3 signatures).
-    // The spec says "keep all test function signatures and keep the first test body verbatim".
-    // That's more complex regex. We will fallback to signatures + docstrings for level > 1.
     if level <= 1 {
-        compress_logic(content, extension, level)
-    } else {
-        compress_logic(content, extension, 3) 
+        return compress_logic(content, extension, level);
     }
+    
+    let mut signatures = Vec::new();
+    let mut first_test_lines = Vec::new();
+    let mut in_first_test = false;
+    let mut tests_found: usize = 0;
+    let ext = extension.unwrap_or("");
+    
+    let re_test = Regex::new(r"^(#\[test\]|#\[tokio::test\]|def\s+test_|test\(|it\()").unwrap();
+    let mut brace_depth = 0;
+    let mut py_indent = 0;
+    
+    for line in content.lines() {
+        let trimmed = line.trim_start();
+        
+        if re_test.is_match(trimmed) {
+            tests_found += 1;
+            signatures.push(line.to_string());
+            if tests_found == 1 {
+                in_first_test = true;
+                py_indent = line.chars().take_while(|c| c.is_whitespace()).count();
+                brace_depth = 0;
+            }
+        }
+        
+        if in_first_test {
+            first_test_lines.push(line.to_string());
+            if ext != "py" {
+                brace_depth += line.chars().filter(|&c| c == '{').count() as i32;
+                brace_depth -= line.chars().filter(|&c| c == '}').count() as i32;
+                if tests_found > 0 && brace_depth <= 0 && line.contains("}") {
+                    in_first_test = false;
+                }
+            } else {
+                if trimmed.len() > 0 && tests_found > 0 && first_test_lines.len() > 1 {
+                    let indent = line.chars().take_while(|c| c.is_whitespace()).count();
+                    if indent <= py_indent {
+                        in_first_test = false;
+                        first_test_lines.pop(); // Remove from test body
+                        if trimmed.starts_with("def ") || trimmed.starts_with("class ") {
+                            signatures.push(line.to_string());
+                        }
+                    }
+                }
+            }
+        } else if !re_test.is_match(trimmed) {
+            let is_sig = trimmed.starts_with("///") || trimmed.starts_with("pub fn ") 
+                || trimmed.starts_with("fn ") || trimmed.starts_with("class ") || trimmed.starts_with("def ");
+            if is_sig {
+                signatures.push(format!("{} ...", line.trim_end()));
+            }
+        }
+    }
+    
+    let remaining = tests_found.saturating_sub(1);
+    let mut out = String::from("// [Test Context Compressed]\n");
+    if tests_found > 0 {
+        out.push_str("// First test body preserved verbatim:\n");
+        out.push_str(&first_test_lines.join("\n"));
+        out.push_str("\n\n");
+    }
+    if remaining > 0 {
+        out.push_str(&format!("// ... and {} more tests\n", remaining));
+        out.push_str("// Other signatures:\n");
+    }
+    let mut other_sigs = Vec::new();
+    let mut past_first = false;
+    for sig in signatures {
+        if re_test.is_match(sig.trim_start()) {
+            if past_first { other_sigs.push(sig); }
+            past_first = true;
+        } else {
+            other_sigs.push(sig);
+        }
+    }
+    
+    out.push_str(&other_sigs.join("\n"));
+    out
+}
+
+fn tree_sitter_compress(content: &str, extension: Option<&str>) -> Option<String> {
+    let ext = extension.unwrap_or("");
+    let mut parser = tree_sitter::Parser::new();
+    
+    let (lang, items, blocks) = match ext {
+        "rs" => (
+            tree_sitter_rust::language(),
+            vec!["function_item", "struct_item", "enum_item", "trait_item", "impl_item"],
+            vec!["block", "declaration_list", "enum_variant_list", "field_declaration_list"]
+        ),
+        "py" => (
+            tree_sitter_python::language(),
+            vec!["function_definition", "class_definition"],
+            vec!["block"]
+        ),
+        "js" | "jsx" => (
+            tree_sitter_javascript::language(),
+            vec!["function_declaration", "class_declaration", "method_definition", "arrow_function"],
+            vec!["statement_block", "class_body"]
+        ),
+        "go" => (
+            tree_sitter_go::language(),
+            vec!["function_declaration", "method_declaration", "type_declaration"],
+            vec!["block", "type_spec_list", "interface_type", "struct_type"]
+        ),
+        _ => {
+            // println!("Unsupported extension for semantic: {}", ext);
+            return None;
+        },
+    };
+    
+    parser.set_language(lang).ok()?;
+    let tree = parser.parse(content, None)?;
+    let mut out = Vec::new();
+    
+    fn walk<'a>(node: tree_sitter::Node<'a>, content: &'a str, items: &[&str], blocks: &[&str], out: &mut Vec<String>, ext: &str) {
+        let kind = node.kind();
+        
+        // Preserve standard top-level comments
+        if kind == "line_comment" || kind == "block_comment" || kind == "comment" {
+            out.push(content[node.start_byte()..node.end_byte()].to_string());
+        } else if items.contains(&kind) {
+            let mut block = None;
+            let mut docstring = None;
+            let mut cursor = node.walk();
+            for child in node.children(&mut cursor) {
+                if blocks.contains(&child.kind()) {
+                    block = Some(child);
+                    // For Python, find the docstring inside the block
+                    if ext == "py" {
+                        let mut b_cursor = child.walk();
+                        for grandchild in child.children(&mut b_cursor) {
+                            if grandchild.kind() == "expression_statement" {
+                                let mut g_cur = grandchild.walk();
+                                for gg in grandchild.children(&mut g_cur) {
+                                    if gg.kind() == "string" {
+                                        docstring = Some(content[grandchild.start_byte()..grandchild.end_byte()].to_string());
+                                    }
+                                }
+                            }
+                            break; // only first statement
+                        }
+                    }
+                    break;
+                }
+            }
+            
+            if let Some(b) = block {
+                let sig = &content[node.start_byte()..b.start_byte()];
+                out.push(format!("{} {{ ... }}", sig.trim()));
+                if let Some(doc) = docstring {
+                    out.push(format!("    {}", doc));
+                }
+            } else {
+                out.push(content[node.start_byte()..node.end_byte()].trim().to_string());
+            }
+        } else {
+            let mut cursor = node.walk();
+            for child in node.children(&mut cursor) {
+                walk(child, content, items, blocks, out, ext);
+            }
+        }
+    }
+    
+    walk(tree.root_node(), content, &items, &blocks, &mut out, ext);
+    if out.is_empty() { return None; }
+    Some(out.join("\n"))
 }

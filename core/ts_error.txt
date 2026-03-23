@@ -1,0 +1,28 @@
+    Checking repomd-core v1.6.2 (C:\Users\X1 CARBON\Downloads\repomd\core)
+warning: unused import: `Path`
+ --> core\src\discover.rs:1:17
+  |
+1 | use std::path::{Path, PathBuf};
+  |                 ^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+error[E0308]: mismatched types
+    --> core\src\compress.rs:335:63
+     |
+ 335 | ...                   for gg in grandchild.children(&g_cur) {
+     |                                            -------- ^^^^^^ types differ in mutability
+     |                                            |
+     |                                            arguments to this method are incorrect
+     |
+     = note: expected mutable reference `&mut TreeCursor<'_>`
+                        found reference `&TreeCursor<'_>`
+note: method defined here
+    --> C:\Users\X1 CARBON\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\tree-sitter-0.20.10\binding_rust\lib.rs:1020:12
+     |
+1020 |     pub fn children<'a>(
+     |            ^^^^^^^^
+
+For more information about this error, try `rustc --explain E0308`.
+warning: `repomd-core` (lib) generated 1 warning
+error: could not compile `repomd-core` (lib) due to 1 previous error; 1 warning emitted

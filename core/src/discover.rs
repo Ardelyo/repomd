@@ -1,4 +1,4 @@
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::fs;
 use std::time::SystemTime;
 
@@ -105,21 +105,8 @@ pub fn classify_role(path: &std::path::Path, content: &str) -> FileRole {
     }
 }
 
-pub fn calculate_cps(role: &FileRole, path: &std::path::Path, content: &str) -> f32 {
+pub fn calculate_cps(role: &FileRole, path: &std::path::Path, content: &str, centrality: f32) -> f32 {
     let rd_weight = role.rd_weight();
-    
-    // Centrality heuristic for Phase 1
-    // Entry points score 0.9. Others scale by inverse depth.
-    let components = path.components().count();
-    let centrality = if *role == FileRole::EntryPoint {
-        0.9
-    } else {
-        match components {
-            1..=2 => 0.6,
-            3..=4 => 0.4,
-            _ => 0.2, // Leaf files or deep files
-        }
-    };
     
     // LogicDensity heuristic for Phase 1
     // decision-making tokens: if, match, switch, ?, function, fn, class, inline intent comments

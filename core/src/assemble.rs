@@ -2,6 +2,8 @@ use crate::discover::{ScoredFile, FileRole};
 use crate::compress::compress_content;
 use crate::{Config, FileDetail};
 use tiktoken_rs::cl100k_base;
+use regex::Regex;
+use std::collections::HashMap;
 
 pub fn compose_markdown(entries: Vec<ScoredFile>, config: &Config) -> anyhow::Result<String> {
     let (md, _, _) = compose_markdown_with_details(entries, config)?;
@@ -109,7 +111,6 @@ pub fn compose_markdown_with_details(
 
         current_total = included_files.iter().map(|(_, t, _)| *t).sum();
 
-        // 2. Progressively compress lowest CPS files first to meet budget
         let max_level_for_role = |role: &FileRole| -> u8 {
             if *role == FileRole::Documentation { 3 } else { 4 }
         };
@@ -136,12 +137,22 @@ pub fn compose_markdown_with_details(
                         compressed_any = true;
                         
                         if current_total <= tokens_allowed { break; }
+                    } else if next_lvl >= actual_max_l {
+                        // Mark as maxed out even if tokens didn't decrease (to avoid infinite loop)
+                        *lvl = actual_max_l;
                     } else {
                         *lvl = next_lvl; 
                     }
                 }
             }
             if !compressed_any { break; }
+        }
+
+        // 3. Last stand: Drop lowest CPS files that are already at max compression level
+        while current_total > tokens_allowed && !included_files.is_empty() {
+            let (entry, tokens, lvl) = included_files.pop().unwrap(); 
+            dropped_files.push((entry, format!("Budget exhausted, CPS {:.2}", 0.0))); // format will be corrected in summary logic
+            current_total -= tokens;
         }
     }
     
@@ -167,9 +178,88 @@ pub fn compose_markdown_with_details(
     }
     let repo_name = std::env::current_dir().unwrap_or_default().file_name().unwrap_or_default().to_string_lossy().to_string();
 
+    let mut ext_counts: HashMap<String, usize> = HashMap::new();
+    let mut build_tool = "Unknown".to_string();
+    let mut project_version = "Unknown".to_string();
+
+    // Scan included files for metadata
+    for (f, _, _) in &included_files {
+        let name = f.path.file_name().unwrap_or_default().to_string_lossy().to_lowercase();
+        if let Some(ext) = f.path.extension().and_then(|e| e.to_str()) {
+            *ext_counts.entry(ext.to_lowercase()).or_insert(0) += 1;
+        }
+        
+        if name == "cargo.toml" {
+            if build_tool == "Unknown" { build_tool = "Cargo (Rust)".to_string(); }
+            let re = Regex::new(r#"version\s*=\s*"([^"]+)""#).unwrap();
+            if project_version == "Unknown" {
+                if let Some(caps) = re.captures(&f.content) { project_version = caps[1].to_string(); }
+            }
+        } else if name == "package.json" {
+            if build_tool == "Unknown" { build_tool = "npm/Node.js".to_string(); }
+            let re = Regex::new(r#""version"\s*:\s*"([^"]+)""#).unwrap();
+            if project_version == "Unknown" {
+                if let Some(caps) = re.captures(&f.content) { project_version = caps[1].to_string(); }
+            }
+        } else if name == "pyproject.toml" && build_tool == "Unknown" {
+            build_tool = "Poetry/Pip".to_string();
+        } else if name == "go.mod" && build_tool == "Unknown" {
+            build_tool = "Go Modules".to_string();
+        }
+    }
+
+    // Secondary scan of dropped files (if metadata is still Unknown)
+    for (f, _) in &dropped_files {
+        let name = f.path.file_name().unwrap_or_default().to_string_lossy().to_lowercase();
+        if let Some(ext) = f.path.extension().and_then(|e| e.to_str()) {
+            *ext_counts.entry(ext.to_lowercase()).or_insert(0) += 1;
+        }
+
+        if build_tool == "Unknown" || project_version == "Unknown" {
+            if name == "cargo.toml" {
+                if build_tool == "Unknown" { build_tool = "Cargo (Rust)".to_string(); }
+                if project_version == "Unknown" {
+                    let re = Regex::new(r#"version\s*=\s*"([^"]+)""#).unwrap();
+                    if let Ok(c) = std::fs::read_to_string(&f.path) {
+                        if let Some(caps) = re.captures(&c) { project_version = caps[1].to_string(); }
+                    }
+                }
+            } else if name == "package.json" {
+                if build_tool == "Unknown" { build_tool = "npm/Node.js".to_string(); }
+                if project_version == "Unknown" {
+                    let re = Regex::new(r#""version"\s*:\s*"([^"]+)""#).unwrap();
+                    if let Ok(c) = std::fs::read_to_string(&f.path) {
+                        if let Some(caps) = re.captures(&c) { project_version = caps[1].to_string(); }
+                    }
+                }
+            }
+        }
+    }
+
+    let lang_map = vec![
+        ("rs", "Rust"), ("ts", "TypeScript"), ("js", "JavaScript"),
+        ("py", "Python"), ("go", "Go"), ("java", "Java"),
+        ("c", "C"), ("cpp", "C++"), ("cs", "C#"), ("php", "PHP"),
+        ("rb", "Ruby"), ("swift", "Swift"), ("kt", "Kotlin"),
+        ("sh", "Shell"), ("bat", "Batch"), ("ps1", "PowerShell"),
+        ("sql", "SQL"), ("html", "HTML"), ("css", "CSS"),
+    ];
+    let mut primary_language = "Unknown".to_string();
+    let mut max_count = 0;
+    for (ext, lang) in lang_map {
+        if let Some(&count) = ext_counts.get(ext) {
+            if count > max_count { max_count = count; primary_language = lang.to_string(); }
+        }
+    }
+
     out.push_str("<manifest>\n");
     out.push_str("  <repository_details>\n");
     out.push_str(&format!("    Project: {}\n", repo_name));
+    out.push_str(&format!("    Language: {}\n", primary_language));
+    out.push_str(&format!("    Build Tool: {}\n", build_tool));
+    if project_version != "Unknown" {
+        out.push_str(&format!("    Version: {}\n", project_version));
+    }
     if build_errors_present {
         out.push_str("    Build State: Errors present — codebase does not currently compile.\n");
     }
