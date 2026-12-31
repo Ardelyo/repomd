@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>repomd: bantu perbaiki error</title>
-<meta name="claude:search" content="Alat untuk orang yang bikin aplikasi pakai AI. Masukkan folder atau zip proyek, tempel pesan error, lalu salin satu pesan siap kirim ke ChatGPT, Claude, atau Gemini. File yang berhubungan dipilih otomatis dan rahasia dihapus. Tampilan putih dengan cat biru.">
+<meta name="claude:search" content="Alat untuk orang yang bikin aplikasi pakai AI. Masukkan folder atau zip proyek, tempel pesan error, lalu salin satu pesan siap kirim ke ChatGPT, Claude, atau Gemini. Kalau AI minta file lain, tempel jawabannya dan file itu disiapkan. File yang berhubungan dipilih otomatis dan rahasia dihapus. Tampilan putih dengan cat biru.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap">
 <style>
@@ -21,7 +21,7 @@ main{padding:8px 20px 64px;max-width:800px}
 ol{list-style:none;margin:0;padding:0}
 .step{position:relative;padding:0 0 40px 48px}
 .step::before{content:"";position:absolute;left:14px;top:8px;bottom:-8px;width:6px;border-radius:3px;background:var(--line)}
-.step:last-child::before{bottom:auto;height:24px}
+.step:last-child::before,#step3:has(+[hidden])::before{bottom:auto;height:24px}
 .step::after{content:attr(data-n);position:absolute;left:0;top:0;width:34px;height:34px;border-radius:50%;background:var(--paint);color:#fff;font-weight:800;display:grid;place-items:center;box-shadow:0 0 0 5px var(--bg)}
 h2{font-size:23px;line-height:1.25;margin:0 0 10px;padding-top:2px}
 p{margin:0 0 12px}.soft{color:var(--soft);font-size:15px}
@@ -38,7 +38,7 @@ button[aria-pressed=true]{background:var(--paint);border-color:var(--paint);colo
 :focus-visible{outline:3px solid var(--ink);outline-offset:3px}
 .link{border:0;padding:0 2px;min-height:44px;text-decoration:underline;text-underline-offset:4px}
 textarea{font:16px/1.5 inherit;font-family:inherit;width:100%;border:1.5px solid var(--edge);border-radius:10px;background:var(--field);color:var(--ink);padding:12px 14px;resize:vertical;margin-bottom:18px}
-#problem{min-height:150px}#tried{min-height:76px}#message{min-height:260px;font-size:15px;margin:16px 0 0}
+#problem{min-height:150px}#tried{min-height:76px}#reply{min-height:120px}#message,#moreMessage{min-height:260px;font-size:15px;margin:16px 0 0}
 .bad{color:var(--bad);font-weight:600}.bad:empty,.note:empty{display:none}
 .note{background:var(--wash);border-radius:10px;padding:12px 16px}
 ul{list-style:none;margin:0 0 18px;padding:0}
@@ -103,7 +103,7 @@ footer a{color:inherit}
     <p id="problemError" class="bad" aria-live="polite"></p>
     <button type="button" class="main" id="make">Buat pesan</button>
   </li>
-  <li class="step" data-n="3">
+  <li class="step" data-n="3" id="step3">
     <h2 id="resultTitle" tabindex="-1">Salin dan tempel ke AI</h2>
     <p id="waiting" class="soft">Pesanmu muncul di sini setelah langkah 1 dan 2.</p>
     <div id="result" hidden>
@@ -115,6 +115,20 @@ footer a{color:inherit}
       </div>
       <p id="copied" class="soft" aria-live="polite" style="margin-top:10px"></p>
       <details><summary>Lihat isi pesannya</summary><textarea id="message" readonly aria-label="Isi pesan"></textarea></details>
+    </div>
+  </li>
+  <li class="step" data-n="4" id="step4" hidden>
+    <h2>AI minta file lain?</h2>
+    <p>Itu bagus, artinya AI nggak asal menebak. Salin jawabannya ke sini, nanti file yang diminta disiapkan.</p>
+    <label for="reply">Jawaban dari AI</label>
+    <textarea id="reply" spellcheck="false"></textarea>
+    <button type="button" class="main" id="makeMore">Siapkan file</button>
+    <p id="moreNote" aria-live="polite" style="margin-top:14px"></p>
+    <ul id="moreFiles"></ul>
+    <div id="more" hidden>
+      <button type="button" class="main" id="copyMore">Salin balasan</button>
+      <p id="copiedMore" class="soft" aria-live="polite" style="margin-top:10px"></p>
+      <details><summary>Lihat isi balasannya</summary><textarea id="moreMessage" readonly aria-label="Isi balasan"></textarea></details>
     </div>
   </li>
 </ol>
@@ -184,17 +198,38 @@ footer a{color:inherit}
   // ─── Reading the problem ─────────────────────────────────────────────────
 
   // People describe the problem in Indonesian while the code is in English.
-  const ENGLISH = {
-    masuk: 'login signin auth', login: 'signin auth', keluar: 'logout signout', daftar: 'register signup list', sandi: 'password', akun: 'account user profile',
-    pengguna: 'user', profil: 'profile', keranjang: 'cart basket', bayar: 'payment checkout pay', pembayaran: 'payment checkout', harga: 'price', ongkir: 'shipping',
-    pesanan: 'order', pesan: 'message order chat', produk: 'product', barang: 'product item', gambar: 'image img', foto: 'photo image', video: 'video', unggah: 'upload', unduh: 'download',
-    cari: 'search filter', pencarian: 'search', simpan: 'save store', hapus: 'delete remove', ubah: 'edit update', tambah: 'add create', kirim: 'send submit', tombol: 'button', menu: 'nav menu navbar',
-    halaman: 'page', beranda: 'home', tentang: 'about', pengaturan: 'settings', pemberitahuan: 'notification toast', notifikasi: 'notification toast', tanggal: 'date', waktu: 'time', jadwal: 'schedule calendar',
-    laporan: 'report', grafik: 'chart', data: 'data', tabel: 'table', formulir: 'form', isian: 'form input', gelap: 'dark theme', tema: 'theme', warna: 'color style', tampilan: 'layout style css', gulir: 'scroll',
-    muat: 'load loading', loading: 'loading', komentar: 'comment', suka: 'like', bagikan: 'share', peta: 'map', bahasa: 'language i18n locale', admin: 'admin', galeri: 'gallery', karya: 'work', skor: 'score', permainan: 'game',
-  };
+  const ENGLISH = Object.fromEntries(
+    `masuk: login signin auth; login: signin auth; keluar: logout signout exit; daftar: register signup list; sandi: password; akun: account user profile; pengguna: user; pemakai: user; profil: profile; peran: role; izin: permission access; akses: access permission;
+      keranjang: cart basket; bayar: payment checkout pay; harga: price; ongkir: shipping; pesan: message order chat; produk: product; barang: product item; tagihan: invoice billing; langganan: subscription billing; paket: plan package; diskon: discount; kupon: coupon; stok: stock inventory; uang: currency money; toko: store shop; belanja: shop cart;
+      gambar: image img; foto: photo image; video: video; suara: audio sound; musik: music audio; rekam: record; kamera: camera; unggah: upload; unduh: download; lampir: attachment; berkas: file; dokumen: document; tanda: mark sign; tandatangan: signature; surat: mail email letter; surel: email;
+      cari: search find; saring: filter; urut: sort order; pilih: select selection choice; simpan: save store; hapus: delete remove; buang: remove delete; ubah: edit update change; ganti: change switch replace; tambah: add create; buat: create; kirim: send submit; salin: copy; tempel: paste; cetak: print; batal: cancel; muat: load; segar: refresh; ulang: retry repeat reload;
+      tombol: button; menu: menu nav; halaman: page; subhalaman: subpage; beranda: home; tentang: about; atur: settings config; pemberitahuan: notification toast; notifikasi: notification; notif: notification; peringatan: warning alert; jendela: modal dialog window; layar: screen; tabel: table; kolom: column field; baris: row line; kartu: card; judul: title heading; teks: text; tulis: text write; huruf: font letter; angka: number digit; ikon: icon; tautan: link url; alamat: address url; samping: sidebar side; laci: drawer;
+      tanggal: date; waktu: time; jam: time hour clock; hari: day date; minggu: week; bulan: month; tahun: year; jadwal: schedule calendar; kalender: calendar; zona: timezone;
+      lapor: report; grafik: chart graph; data: data; jumlah: count total; hitung: count calculate total; formulir: form; isian: form input; survei: survey; soal: question quiz; tanya: question; jawab: answer response; kuis: quiz; nilai: score grade value; skor: score; hasil: result;
+      gelap: dark theme; terang: light theme; tema: theme; warna: color; gaya: style; tampil: display show render; muncul: show display visible; sembunyi: hide hidden; tutup: close; buka: open; gulir: scroll; geser: drag move; tarik: drag; pindah: move transfer switch; besar: zoom scale resize; kecil: zoom scale resize; ukur: size resize; lebar: width; tinggi: height; putar: rotate play; panah: arrow; garis: line; kotak: box rectangle; bentuk: shape; bingkai: frame; lapis: layer; sorot: highlight; kunci: lock key; kursor: cursor; ketik: typing input text; klik: click; tekan: press click;
+      komentar: comment; suka: like favorite; bagi: share; ikut: follow; teman: friend; kontak: contact; kelompok: group; grup: group; tim: team; anggota: member; undang: invite invitation; pemilik: owner; tamu: guest visitor; pengunjung: visitor; siswa: student; guru: teacher; kelas: class; tugas: task todo; proyek: project; papan: board; catat: note; paragraf: paragraph; label: label tag; kategori: category; ulas: review; peta: map; lokasi: location; negara: country; kota: city;
+      bahasa: language lang locale; terjemah: translate translation; admin: admin; galeri: gallery; karya: work; permainan: game; sambung: connect connection bind; jaringan: network offline; luring: offline; daring: online; sinkron: sync; cadang: backup; impor: import; ekspor: export; sesi: session; salur: channel; acara: event; lacak: track tracking; statistik: stats statistics analytics; kode: code; domain: domain; balas: reply response; arsip: archive; draf: draft; aktif: active enabled; mati: disabled inactive; batas: limit; kosong: empty; ganda: duplicate; dua: duplicate double`
+      .split(';')
+      .map((pair) => pair.trim().split(': ')),
+  );
+
+  /** Takes off prefixes and suffixes until the dictionary knows the word: mengundang, undangannya -> undang. */
+  function english(word) {
+    const ends = [word, ...['nya', 'kan', 'in', 'an', 'i', 'annya', 'kannya', 'innya'].filter((e) => word.endsWith(e)).map((e) => word.slice(0, -e.length))];
+    for (const w of ends) {
+      if (Object.hasOwn(ENGLISH, w)) return ENGLISH[w].split(' ');
+      const m = w.match(/^(meng|meny|mem|men|me|peng|peny|pem|pen|pe|di|ke|ber|ter|se|nge|ng|ny|n|m)(.{2,})$/);
+      if (!m) continue;
+      const lost = { meng: 'k', meny: 's', mem: 'p', men: 't', peng: 'k', peny: 's', pem: 'p', pen: 't', ng: 'k', ny: 's', n: 't', m: 'p' }[m[1]];
+      const bases = [m[2], lost && lost + m[2], ...[...w.matchAll(/^(meng|peng|di|ke|ter|ber|me|nge)/g)].map((x) => w.slice(x[0].length)), w.replace(/^(me|di|ke|ter|ber|pe)/, '').replace(/^(ng|ny|m|n)(?=[aiueo])/, '')];
+      const found = bases.find((x) => x && Object.hasOwn(ENGLISH, x));
+      if (found) return ENGLISH[found].split(' ');
+    }
+    return [];
+  }
   const COMMON = new Set(
-    ('yang dan atau ini itu ada aku saya kamu dia kita nggak tidak gak bisa mau tapi kalau saat waktu terus jadi buat untuk dari dengan pada sudah belum lagi habis pas kenapa muncul kosong semua cuma harus tolong isi klik tekan error gagal rusak ' +
+    ('pas malah kok padahal masih tetap bikin tadi sebelumnya terlihat kelihatan terus udah nya sih dong banget aja doang niatnya jadinya soalnya seharusnya harusnya mestinya bukannya misalnya waktunya layar layarnya biar supaya kayak seperti gitu gini sampai sama juga lain cuman setelah sebelum sesudah ketika kalo tiap setiap semuanya sendiri ' +
+      'yang dan atau ini itu ada aku saya kamu dia kita nggak tidak gak bisa mau tapi kalau saat waktu terus jadi buat untuk dari dengan pada sudah belum lagi habis pas kenapa muncul kosong semua cuma harus tolong isi klik tekan error gagal rusak ' +
       'the and for not with from this that are was has have when then null undefined true false type typeerror referenceerror syntaxerror error cannot read reading properties property failed http https localhost node modules internal webpack ' +
       'keep when while after before into onto other another only also more than its make use using used allow prevent avoid stop add new all some still without does doing should would now one two out off per via set get ' +
       'const let var function return import export default string number object array value src app index main file line call most recent last traceback module found expected unexpected token').split(' '),
@@ -307,6 +342,9 @@ footer a{color:inherit}
   const CODE = /\.(jsx?|tsx?|mjs|cjs|mts|cts|vue|svelte|astro|html|css|scss|py|rb|php|go|rs|java|kt|swift|dart|cs|c|cc|cpp|h|hpp|sql|prisma|graphql|gs|lua|ex|exs)$/;
   const TEST = /(^|\/)(tests?|__tests__|spec|e2e|cypress)\/|\.(test|spec)\.\w+$|_test\.\w+$/;
 
+  // Translations, generated code and old database steps mention everything and explain little.
+  const ASIDE = /(^|\/)(locales?|i18n|translations?|messages|migrations?|generated|fixtures|mocks?|__mocks__|stories|docs?)\/|\.(generated|stories|d)\.\w+$/;
+
   function rank(files, problem) {
     const paths = files.map((f) => f.path);
     const info = new Map(files.map((f) => [f.path, { ...f, score: 0, lines: new Set(), hits: new Set(), why: '' }]));
@@ -323,20 +361,17 @@ footer a{color:inherit}
     }
 
     // 2. Words from the problem. A word that is rare in the project says more than a common one.
-    const terms = new Map();
+    // Each word of the problem is one clue, however many translations it has.
+    const clues = new Map();
     const original = new Map();
-    const add = (w, weight) => {
-      if (COMMON.has(w)) return;
-      terms.set(stem(w), Math.max(terms.get(stem(w)) || 0, weight));
-      if (!original.has(stem(w))) original.set(stem(w), w);
-    };
     const prose = problem.slice(0, 20000).replace(/\S*node_modules\S*/g, ' ').replace(/\S*[\\/]([\w.-]+)\.[A-Za-z]{1,6}\b\S*/g, ' $1 ');
-    const said = prose.toLowerCase().match(/[a-z]{3,}/g) || [];
-    said.forEach((w) => {
-      const root = [w, w.replace(/(nya|kan|in)$/, ''), w.replace(/^(di|ke|me|ber)/, '')].find((x) => Object.hasOwn(ENGLISH, x));
-      if (root) ENGLISH[root].split(' ').forEach((e) => add(e, 0.8));
-    });
-    words(prose).forEach((w) => add(w, 1));
+    for (const w of words(prose)) {
+      if (COMMON.has(w)) continue;
+      const alts = [w, ...english(w)];
+      alts.forEach((x) => original.has(stem(x)) || original.set(stem(x), x));
+      const key = alts[1] || stem(w);
+      clues.set(key, [...new Set([...(clues.get(key) || []), ...alts.map(stem)])]);
+    }
     const names = new Set((prose.match(/\b[A-Za-z_$][\w$]{3,}\b/g) || []).filter((n) => /[a-z][A-Z]|_/.test(n)));
 
     // Counting like a search engine (BM25): often in a short file beats once in a long one.
@@ -347,16 +382,22 @@ footer a{color:inherit}
     const average = seen.reduce((a, s) => a + s.size, 0) / (seen.length || 1) || 1;
     const rarity = (test) => Math.max(0, Math.log((files.length + 1) / (seen.filter(test).length + 0.5)));
     let most = 0;
-    for (const [term, weight] of terms) {
-      const inPath = rarity((s) => s.path.has(term)), inBody = rarity((s) => s.body.has(term));
-      if (inBody || inPath) most += weight * inBody;
+    for (const alts of clues.values()) {
+      const rare = alts.map((t) => [t, rarity((s) => s.path.has(t)), rarity((s) => s.body.has(t))]).filter(([t]) => seen.some((s) => s.body.has(t) || s.path.has(t)));
+      if (!rare.length) continue;
+      const weight = Math.max(...rare.map(([, , inBody]) => inBody));
+      most += weight;
       for (const s of seen) {
-        const n = s.body.get(term) || 0;
-        const gain = weight * ((s.path.has(term) ? 2.5 * inPath : 0) + (inBody * 2.2 * n) / (n + 0.3 + (0.9 * s.size) / average));
-        if (gain <= 0) continue;
+        let gain = 0, best = '';
+        for (const [t, inPath, inBody] of rare) {
+          const n = s.body.get(t) || 0;
+          const g = (s.path.has(t) ? 2.5 * inPath : 0) + (inBody * 2.2 * n) / (n + 0.3 + (0.9 * s.size) / average);
+          if (g > gain) [gain, best] = [g, t];
+        }
+        if (!gain) continue;
         s.gain += gain;
-        s.share += weight * inBody;
-        s.file.hits.add(term);
+        s.share += weight;
+        s.file.hits.add(best);
       }
     }
     // A file that covers the whole sentence beats one that repeats a single word of it.
@@ -374,11 +415,13 @@ footer a{color:inherit}
     }
     for (const f of info.values()) {
       if (!f.named && TEST.test(f.path)) f.score *= 0.2;
+      else if (!f.named && ASIDE.test(f.path)) f.score *= 0.15;
       else if (!f.named && !CODE.test(f.path)) f.score *= 0.35;
       if (f.score > 0) f.reason = `berisi "${[...f.hits].slice(0, 2).map((h) => original.get(h) || h).join('", "')}"`;
     }
     const direct = [...info.values()].sort((a, b) => b.score - a.score);
-    const matched = direct[0]?.score > 1;
+    // One word that only occurs somewhere inside the code is a guess, not a clue.
+    const matched = direct.slice(0, 3).some((f) => f.score > 1 && (f.named || f.hits.size > 1 || [...f.hits].some((h) => names.has(h) || words(f.path).map(stem).includes(h))));
 
     // 3. What the best files import, and who imports them.
     const uses = imports(files);
@@ -402,7 +445,8 @@ footer a{color:inherit}
         f.why = f.score >= 5 ? 'pintu masuk atau sering dipakai' : 'bagian dari proyek';
       }
     }
-    return { matched, list: [...info.values()].filter((f) => f.score > 0).sort((a, b) => b.score - a.score || a.path.localeCompare(b.path)) };
+    const sure = [...info.values()].some((f) => f.named);
+    return { matched, sure, list: [...info.values()].filter((f) => f.score > 0).sort((a, b) => b.score - a.score || a.path.localeCompare(b.path)) };
   }
 
   const countUsers = (uses, path) => [...uses.values()].filter((t) => t.has(path)).length;
@@ -457,17 +501,26 @@ footer a{color:inherit}
     return `${text.slice(0, Math.floor(max * 0.7))}\n… (dipotong) …\n${text.slice(-Math.floor(max * 0.25))}`;
   }
 
-  function tree(paths, room) {
-    const dirs = new Map();
-    for (const p of [...paths].sort()) {
-      const dir = p.split('/').slice(0, -1).join('/');
-      dirs.set(dir, [...(dirs.get(dir) || []), p]);
+  /** All files when they fit. Otherwise the likely ones by folder, and only a count for the rest. */
+  function tree(paths, room, likely) {
+    const lines = (list, count) => {
+      const dirs = new Map();
+      for (const p of [...list].sort()) {
+        const at = p.lastIndexOf('/') + 1;
+        dirs.set(p.slice(0, at), [...(dirs.get(p.slice(0, at)) || []), p.slice(at)]);
+      }
+      return [...dirs].map(([dir, names]) => (count ? `${dir || './'} ${names.length} file` : `${dir}${dir ? ': ' : ''}${names.join(', ')}`)).join('\n');
+    };
+    if (tokens([...paths].sort().join('\n')) <= room) return [...paths].sort().join('\n');
+    if (tokens(lines(paths)) <= room) return lines(paths);
+    const best = likely.filter((p) => CODE.test(p) && !TEST.test(p) && !ASIDE.test(p));
+    let few = 0, many = best.length;
+    while (few < many) {
+      const middle = Math.ceil((few + many) / 2);
+      if (tokens(lines(best.slice(0, middle))) <= room * 0.95) few = middle;
+      else many = middle - 1;
     }
-    const line = ([, list]) => list.join(', ');
-    const all = [...dirs].map(line).join('\n');
-    if (tokens(all) <= room) return all;
-    const short = [...dirs].map(([dir, list]) => `${dir || '(utama)'}/ ${list.length} file`).join('\n');
-    return shorten(short, room);
+    return `${lines(best.slice(0, few))}\n… dan ${paths.length - few} file lain yang tidak ditulis di sini`;
   }
 
   function stack(files) {
@@ -527,7 +580,7 @@ footer a{color:inherit}
     const hidden = files.filter((f) => isSecretFile(f.path));
     const envNames = [...new Set(hidden.filter((f) => /(^|\/)\.env/.test(f.path)).flatMap((f) => [...f.text.matchAll(/^\s*(?:export\s+)?([A-Za-z_]\w*)\s*=/gm)].map((m) => m[1])))];
     const open = files.filter((f) => !isSecretFile(f.path)).map((f) => ({ path: f.path, text: f.text }));
-    const { matched, list } = rank(open, problem);
+    const { matched, sure, list } = rank(open, problem);
 
     const g = GOALS[goal];
     const said = shorten(clean(problem.trim()), budget * 0.2);
@@ -537,17 +590,18 @@ footer a{color:inherit}
       g.open,
       `## ${g.about}\n\n${goal === 'error' ? fence('', said) : said}`,
       before && `## Yang sudah dicoba\n\n${before}\n\nJangan mengulang cara yang sudah gagal ini.`,
-      `## Tentang proyeknya\n\n${uses ? `Memakai: ${uses}\n\n` : ''}${envNames.length ? `Pengaturan rahasia yang sudah ada (isinya sengaja tidak aku kirim): ${envNames.slice(0, 40).join(', ')}\n\n` : ''}Semua file:\n\n${fence('', tree(open.map((f) => f.path), budget * (goal === 'pindah' ? 0.2 : 0.12)))}`,
+      `## Tentang proyeknya\n\n${uses ? `Memakai: ${uses}\n\n` : ''}${envNames.length ? `Pengaturan rahasia yang sudah ada (isinya sengaja tidak aku kirim): ${envNames.slice(0, 40).join(', ')}\n\n` : ''}Semua file:\n\n${fence('', tree(open.map((f) => f.path), budget * (sure && goal === 'error' ? 0.12 : 0.3), list.map((f) => f.path)))}`,
     ].filter(Boolean).join('\n\n');
-    const tail = `## Cara menjawab\n\n${g.ask.map((a, i) => `${i + 1}. ${a}`).join('\n')}`;
+    const pick = goal === 'error' && !sure && 'File di atas cuma tebakan dari ceritaku. Cek dulu apakah penyebabnya benar-benar terlihat di situ. Kalau tidak, berhenti dan pilih paling banyak 6 file dari daftar "Semua file" yang perlu kamu lihat. Tulis alamat lengkapnya, satu per baris, tanpa menebak perbaikannya. Aku akan mengirim isinya.';
+    const tail = `## Cara menjawab\n\n${[pick, ...g.ask].filter(Boolean).map((a, i) => `${i + 1}. ${a}`).join('\n')}`;
     const intro = '## File yang paling berhubungan\n\nDipilih otomatis dari proyek, jadi mungkin ada yang kurang.';
 
     let room = budget - tokens(head + intro + tail) - 20;
     const chosen = [];
     for (const file of list) {
-      if (chosen.length >= 25 || room < 120) break;
-      // The file named in the error may take most of the room. Guesses share it.
-      const limit = Math.min(room, file.named ? Math.max(room * 0.6, 400) : Math.max(budget * 0.16, 400));
+      if (chosen.length >= (sure ? 25 : 14) || room < 120) break;
+      // A few whole files explain more than many slivers.
+      const limit = Math.min(room, Math.max(400, file.named ? room * 0.6 : budget * (chosen.length < 3 ? 0.3 : 0.12)));
       const title = (part) => `### ${file.path}${part ? ' (sebagian)' : ''}`;
       const whole = clean2(file.text);
       let block = `${title(false)}\n\n${fence(file.path, whole.text)}`, part = false;
@@ -566,6 +620,55 @@ footer a{color:inherit}
     }
     const message = [head, intro, ...chosen.map((c) => c.block), tail].join('\n\n') + '\n';
     return { message, tokens: tokens(message), matched, secrets, hidden: hidden.map((f) => f.path), files: chosen.map(({ path, why, part, tokens }) => ({ path, why, part, tokens })) };
+  }
+
+  /** The files that an AI asked for in its answer, whole where possible. sent: paths it has already seen whole. */
+  function followUp({ files, reply, budget, goal = 'error', sent = [] }) {
+    const open = files.filter((f) => !isSecretFile(f.path));
+    const paths = open.map((f) => f.path);
+    const asked = [...new Set(mentions(reply).map((m) => paths.find((p) => p === m.path) || (m.path.includes('/') || paths.filter((p) => p.endsWith('/' + m.path)).length === 1 ? near(m, paths) : null)))].filter((p) => p && !sent.includes(p));
+    const intro = 'Ini file yang kamu minta, langsung dari proyekku.';
+    const tail = `## Lanjutkan\n\n${[...GOALS[goal].ask.filter((_, i) => goal !== 'error' || i !== 1), 'Kalau masih ada file yang kurang, sebutkan alamat lengkapnya. Jangan mengarang isinya.'].map((a, i) => `${i + 1}. ${a}`).join('\n')}`;
+    let room = budget - tokens(intro + tail) - 20, secrets = 0;
+    const chosen = [];
+    for (const [i, path] of asked.entries()) {
+      const whole = clean2(open.find((f) => f.path === path).text);
+      const limit = Math.min(room, Math.max(room / (asked.length - i), budget * 0.4));
+      let block = `### ${path}\n\n${fence(path, whole.text)}`, part = false;
+      if (tokens(block) + 4 > limit) {
+        const named = new Set((reply.match(/\b[A-Za-z_$][\w$]{3,}\b/g) || []).filter((n) => /[a-z][A-Z]|_/.test(n)));
+        const cut = excerpt({ path, text: whole.text, lines: askedLines(reply, path), hits: named }, limit - 40);
+        if (!cut) continue;
+        [block, part] = [`### ${path} (sebagian)\n\n${fence(path, cut)}`, true];
+        if (tokens(block) + 4 > limit) continue;
+      }
+      secrets += whole.count;
+      room -= tokens(block) + 4;
+      chosen.push({ path, part, block, why: 'diminta AI' });
+    }
+    const message = [intro, ...chosen.map((c) => c.block), tail].join('\n\n') + '\n';
+    return { message, tokens: tokens(message), secrets, files: chosen.map(({ path, part, why }) => ({ path, part, why })) };
+  }
+
+  /** The lines asked for next to a file name: "App.tsx baris 143 sampai 343", "App.tsx (lines 143-343)", "App.tsx:143". */
+  function askedLines(reply, path) {
+    const lines = new Set(mentions(reply).filter((m) => m.line && path.endsWith(m.path)).map((m) => m.line));
+    const name = path.split('/').pop();
+    for (const row of reply.split('\n')) {
+      if (!row.includes(name)) continue;
+      for (const m of row.slice(row.indexOf(name) + name.length).matchAll(/\b(?:baris|lines?|L)\s*([\d.]+)(?:\s*(?:-|–|—|sampai|hingga|s\/d|to)\s*(?:baris\s*)?([\d.]+))?/gi)) {
+        const [from, to] = [m[1], m[2] || m[1]].map((n) => Number(n.replace(/\./g, '')));
+        for (let n = from; n <= to && lines.size < 12; n += 25) lines.add(n);
+        if (to > from) lines.add(to);
+      }
+    }
+    return lines;
+  }
+
+  /** Like locate, but the whole mentioned path has to fit, so an invented file finds nothing. */
+  function near(mention, paths) {
+    const hits = paths.filter((p) => p.endsWith('/' + mention.path) || mention.path.endsWith('/' + p));
+    return hits.length === 1 ? hits[0] : null;
   }
 
   /** Keeps the number of lines, so that line numbers in the error stay true. */
@@ -610,7 +713,7 @@ footer a{color:inherit}
     return new TextDecoder().decode(bytes).replace(/\r\n/g, '\n');
   }
 
-  const api = { build, rank, wanted, skipDir, stripRoot, unzip, decode, isSecretFile, tokens };
+  const api = { build, followUp, rank, wanted, skipDir, stripRoot, unzip, decode, isSecretFile, tokens };
   if (typeof module !== 'undefined') module.exports = api;
   else root.Repomd = api;
 })(this);
@@ -643,7 +746,7 @@ footer a{color:inherit}
     Object.assign(state, { files, name });
     $('loadError').textContent = '';
     $('loaded').textContent = `${name} siap: ${count(files.length)} file terbaca.`;
-    $('result').hidden = true;
+    $('result').hidden = $('step4').hidden = true;
     $('waiting').hidden = false;
   }
   async function load(work, name) {
@@ -653,7 +756,7 @@ footer a{color:inherit}
       setFiles(await work(), name);
     } catch (e) {
       state.files = null;
-      $('result').hidden = true;
+      $('result').hidden = $('step4').hidden = true;
       $('waiting').hidden = false;
       $('loaded').textContent = '';
       $('loadError').textContent = e.message;
@@ -743,6 +846,16 @@ footer a{color:inherit}
   };
   $('problem').oninput = () => ($('problemError').textContent = '');
 
+  function list(box, files) {
+    box.replaceChildren(...files.map((f) => {
+      const li = document.createElement('li'), name = document.createElement('b'), why = document.createElement('span');
+      li.className = 'f';
+      name.textContent = f.path;
+      why.textContent = f.why + (f.part ? ', diambil sebagian' : '');
+      li.append(name, why);
+      return li;
+    }));
+  }
   function make(move) {
     const problem = $('problem').value;
     if (!state.files) return void ($('problemError').textContent = 'Masukkan proyekmu dulu di langkah 1.');
@@ -754,14 +867,13 @@ footer a{color:inherit}
     $('warn').textContent = r.matched ? '' : 'Belum ketemu petunjuk di ceritamu, jadi yang ikut cuma file utama. Hasilnya lebih tepat kalau kamu tempel pesan error lengkap atau sebut nama halamannya.';
     const cleaned = r.secrets || r.hidden.length ? ` ${[r.secrets && `${r.secrets} rahasia dihapus`, r.hidden.length && `isi ${r.hidden.join(', ')} nggak ikut`].filter(Boolean).join(' dan ').replace(/^i/, 'I')}.` : '';
     $('summary').textContent = `${r.files.length} dari ${count(state.files.length)} file ikut di pesan ini.${cleaned}`;
-    $('files').replaceChildren(...r.files.map((f) => {
-      const li = document.createElement('li'), name = document.createElement('b'), why = document.createElement('span');
-      li.className = 'f';
-      name.textContent = f.path;
-      why.textContent = f.why + (f.part ? ', diambil sebagian' : '');
-      li.append(name, why);
-      return li;
-    }));
+    list($('files'), r.files);
+    state.made = state.goal;
+    state.sent = r.files.filter((f) => !f.part).map((f) => f.path);
+    $('step4').hidden = false;
+    $('more').hidden = true;
+    $('moreNote').textContent = $('reply').value = '';
+    $('moreFiles').replaceChildren();
     $('message').value = r.message;
     $('copied').textContent = '';
     $('result').hidden = false;
@@ -772,8 +884,7 @@ footer a{color:inherit}
     }
   }
   $('make').onclick = () => make(true);
-  $('copy').onclick = async () => {
-    const box = $('message');
+  async function copy(box, note, next) {
     let done = false;
     try {
       await navigator.clipboard.writeText(box.value);
@@ -783,10 +894,25 @@ footer a{color:inherit}
       box.select();
       done = document.execCommand('copy');
     }
-    $('copied').textContent = done ? 'Tersalin. Buka chat baru di AI pilihanmu, lalu tempel.' : 'Browser menolak menyalin otomatis. Teksnya sudah dipilih, tekan Ctrl+C.';
+    note.textContent = done ? next : 'Browser menolak menyalin otomatis. Teksnya sudah dipilih, tekan Ctrl+C.';
+  }
+  $('copy').onclick = () => copy($('message'), $('copied'), 'Tersalin. Buka chat baru di AI pilihanmu, lalu tempel.');
+  $('copyMore').onclick = () => copy($('moreMessage'), $('copiedMore'), 'Tersalin. Tempel di chat yang sama.');
+
+  $('makeMore').onclick = () => {
+    const r = Repomd.followUp({ files: state.files, goal: state.made, reply: $('reply').value, budget: state.budget, sent: state.sent });
+    // The AI may ask again. What it has seen whole is not sent twice.
+    state.sent.push(...r.files.filter((f) => !f.part).map((f) => f.path));
+    list($('moreFiles'), r.files);
+    $('more').hidden = !r.files.length;
+    $('copiedMore').textContent = '';
+    $('moreMessage').value = r.message;
+    $('moreNote').textContent = r.files.length
+      ? `${r.files.length} file siap dikirim.`
+      : 'Nggak ada nama file baru dari proyekmu di jawaban itu. Kalau AI sudah kasih perbaikan, coba dulu. Kalau belum, minta dia menulis alamat lengkap file yang dia perlukan.';
   };
 }
 </script>
-<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#problem,#tried').forEach(e=>{was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b){e.value=b;for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))}})})</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#problem,#tried,#reply').forEach(e=>{was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b){e.value=b;for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))}})})</script>
 </body>
 </html>

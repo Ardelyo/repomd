@@ -130,3 +130,68 @@ test('reads a zip made by another program, including stored and packed files', a
   assert.equal(out[0].text.length, 22 * 50);
   await assert.rejects(R.unzip(new Uint8Array([1, 2, 3])), /zip/i);
 });
+
+test('a bare error without a file or a name is admitted to be a guess', () => {
+  const many = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`src/part${i}.ts`, i < 2 ? `export const list${i} = (a) => a.map((x) => x + ${i});\n` : `export const n${i} = ${i};\n`]));
+  assert.equal(build({ problem: "TypeError: Cannot read properties of undefined (reading 'map')" }, many).matched, false);
+  assert.equal(build({ problem: "TypeError: Cannot read properties of undefined (reading 'map') at useCart" }, many).matched, true);
+});
+
+test('everyday Indonesian with prefixes and suffixes still finds the English file', () => {
+  const extra = {
+    'src/team/invite.ts': 'export const inviteMember = (team, email) => send(team, email);\n',
+    'src/board/arrow.ts': 'export function connectArrow(shape) { return shape.arrow; }\n',
+    'src/board/select.ts': 'export function dragSelection(selection) { return selection; }\n',
+  };
+  assert.equal(shown(build({ problem: 'aku mengundang anggota tapi undangannya nggak sampai' }, extra))[0], 'src/team/invite.ts');
+  assert.equal(shown(build({ problem: 'panahnya nggak mau disambungin ke kotak' }, extra))[0], 'src/board/arrow.ts');
+  assert.equal(shown(build({ problem: 'pas dipilih malah kegeser sendiri' }, extra))[0], 'src/board/select.ts');
+});
+
+test('two English words for one Indonesian word count once, and translation files stay behind', () => {
+  const r = build({ problem: 'frame dihapus tapi isinya masih ada' }, {
+    'src/a/list.ts': 'export const deleteItem = 1; export const removeItem = 2;\n',
+    'src/b/frame.ts': 'export function deleteFrame(frame) { return frame; }\n',
+    'src/locales/id-ID.json': '{ "hapus": "hapus frame", "delete": "frame dihapus", "remove": "hapus isi frame" }',
+  });
+  assert.equal(shown(r)[0], 'src/b/frame.ts');
+  assert.ok(!shown(r).slice(0, 2).includes('src/locales/id-ID.json'), shown(r).join());
+});
+
+test('the best file comes whole when it can, instead of many slivers', () => {
+  const big = 'export function invoice(total) {\n' + Array.from({ length: 150 }, (_, i) => `  const line${i} = total + ${i};`).join('\n') + '\n  return total;\n}\n';
+  const others = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`src/other${i}.ts`, big.replace('invoice', `other${i}`) + '// invoice\n']));
+  const r = build({ problem: 'tagihan salah hitung', budget: 9000 }, { 'src/invoice.ts': big, ...others });
+  assert.deepEqual([r.files[0].path, r.files[0].part], ['src/invoice.ts', false]);
+});
+
+test('without a file in the error the AI is told to pick files from the list first', () => {
+  assert.match(build({ problem: 'keranjang kosong terus' }).message, /pilih .*file/i);
+  assert.doesNotMatch(build({ problem: 'at Cart (src/pages/Cart.tsx:4:22)' }).message, /pilih .*file/i);
+});
+
+test('a follow-up brings the files that the AI asked for', () => {
+  const reply = 'Aku perlu melihat:\n- `src/lib/supabase.ts`\n- **src/pages/Login.tsx** (baris 1 sampai 20)\nTolong juga kirim .env kamu dan file tidak/ada.ts.';
+  const r = R.followUp({ files: files({ ...app, '.env': 'KEY=abc123abc123' }), reply, budget: 6000 });
+  assert.deepEqual(shown(r), ['src/lib/supabase.ts', 'src/pages/Login.tsx']);
+  assert.ok(r.files.every((f) => !f.part));
+  assert.ok(!r.message.includes('abc123abc123'));
+  assert.ok(r.tokens <= 6000);
+  assert.deepEqual(shown(R.followUp({ files: files(app), reply: 'Coba muat ulang halamannya.', budget: 6000 })), []);
+});
+
+test('a follow-up for a new feature does not talk about an error', () => {
+  const r = R.followUp({ files: files(app), goal: 'fitur', reply: 'Kirim src/pages/Login.tsx', budget: 6000 });
+  assert.doesNotMatch(r.message, /penyebab/i);
+  assert.match(R.followUp({ files: files(app), goal: 'error', reply: 'Kirim src/pages/Login.tsx', budget: 6000 }).message, /penyebab/i);
+});
+
+test('a follow-up brings the lines that the AI asked for from a huge file', () => {
+  const huge = Array.from({ length: 9000 }, (_, i) => `const nomor${i + 1} = hitung(${i + 1});`).join('\n');
+  for (const ask of ['`src/Besar.tsx` baris 7600 sampai 7680', 'src/Besar.tsx (lines 7600-7680)', '**src/Besar.tsx**, sekitar baris 7.640']) {
+    const r = R.followUp({ files: files({ ...app, 'src/Besar.tsx': huge }), reply: `Aku perlu ${ask}.`, budget: 6000 });
+    assert.equal(r.files[0].part, true);
+    assert.ok(r.message.includes('const nomor7640 ='), ask);
+    assert.ok(r.tokens <= 6000);
+  }
+});
