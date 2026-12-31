@@ -74,7 +74,7 @@ pub struct Config {
     pub source: Option<String>,
     /// Hard limit for the whole output, headings included.
     pub target_tokens: Option<usize>,
-    /// 1: light, 2: medium, 3: aggressive, 4: ultra. `None` picks the most detailed one that fits.
+    /// 1: light, 2: medium, 3: aggressive, 4: ultra. `None` decides per file, as detailed as fits.
     pub preset: Option<u8>,
     pub output_path: Option<PathBuf>,
     pub include_tests: bool,
@@ -154,7 +154,7 @@ pub struct GenerationStats {
     pub tokens_for_full_preset: usize,
     pub preset_name: String,
     pub preset_level: u8,
-    /// The preset was chosen by repomd, not by the user.
+    /// No preset was asked for. `preset_name` is then "light" if every file fits complete, else "auto".
     pub automatic_preset: bool,
     pub processing_time_ms: u64,
     pub output_bytes: usize,

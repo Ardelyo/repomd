@@ -197,7 +197,7 @@ fn a_missing_source_is_an_error_that_names_it() {
 // ─── Choosing a preset, focus, and safety ───────────────────────────────────
 
 #[test]
-fn without_a_preset_the_most_detailed_one_that_fits_is_used() {
+fn without_a_preset_everything_stays_full_when_it_fits() {
     let dir = repo(&[("src/user.ts", &long_ts())]);
     let pick = |budget| {
         let mut c = config(&dir, 1);
@@ -240,7 +240,7 @@ fn focus_keeps_matching_files_whole_and_first() {
     let result = generate_with_stats(c).unwrap();
     assert_eq!(result.stats.focus_files, ["src/auth/session.ts"]);
     assert_eq!(result.stats.file_details[0].path, "src/auth/session.ts");
-    assert!(result.markdown.contains("Files that match the focus are complete"));
+    assert!(result.markdown.contains("Files that match the focus come first and are complete"));
     let (focused, rest) = result.markdown.split_once("### src/billing/invoice.ts").unwrap();
     assert!(focused.contains("const step42"));
     assert!(rest.contains("sendInvoice") && !rest.contains("const step42"));
@@ -290,6 +290,49 @@ fn hidden_code_names_the_repository_functions_it_calls() {
     let md = run(&dir, 2).markdown;
     assert!(md.contains("21 lines; calls loadUser"), "{md}");
     assert!(md.contains("used by 1 file"), "{md}");
+}
+
+#[test]
+fn spare_budget_goes_to_the_most_important_files() {
+    let body = long_ts();
+    let mut files = vec![("src/db.ts".to_string(), body.replace("loadUser", "openDatabase"))];
+    for i in 0..30 {
+        let code = body.replace("loadUser", &format!("page{i}")).replace("./db", "../db");
+        files.push((format!("src/pages/page{i}.ts"), code));
+    }
+    let refs: Vec<(&str, &str)> = files.iter().map(|(a, b)| (a.as_str(), b.as_str())).collect();
+    let dir = repo(&refs);
+    let mut c = config(&dir, 1);
+    c.preset = None;
+    c.target_tokens = Some(12_000);
+    let stats = generate_with_stats(c).unwrap().stats;
+    assert_eq!(stats.files_included, 31, "every file must be there in some form");
+    assert_eq!(stats.preset_name, "auto");
+    assert_eq!((stats.file_details[0].path.as_str(), stats.file_details[0].detail.as_str()), ("src/db.ts", "full"));
+    assert!(stats.total_tokens > 8_000, "only {} of 12000 tokens used", stats.total_tokens);
+}
+
+#[test]
+fn outlines_list_routes_but_not_array_callbacks() {
+    let js = "const list = items.map((x) => {\n  return x;\n});\nlist.forEach((x) => {\n  use(x);\n});\napp.get('/users', (req, res) => {\n  res.send(list);\n});\nfunction keep() {\n  return 1;\n}\n";
+    let dir = repo(&[("server.js", js)]);
+    let md = run(&dir, 4).markdown;
+    assert!(md.contains("```js\n7: app.get('/users')\n10: function keep()\n```"), "{md}");
+}
+
+#[test]
+fn calls_are_matched_within_one_language_and_ignore_html_tags() {
+    let page = format!(
+        "export function Page() {{\n{}  resolve_it();\n  return <label>x</label>;\n}}\n",
+        "  const a = 1;\n".repeat(20)
+    );
+    let dir = repo(&[
+        ("web/page.tsx", &page),
+        ("web/label.ts", "export function label() {}\n"),
+        ("a.py", "def resolve_it():\n    pass\n"),
+    ]);
+    let md = run(&dir, 2).markdown;
+    assert!(md.contains("{ … 22 lines }"), "{md}");
 }
 
 #[test]

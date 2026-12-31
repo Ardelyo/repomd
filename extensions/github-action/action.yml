@@ -6,7 +6,7 @@ branding:
 
 inputs:
   preset:
-    description: 'light, medium, aggressive or ultra. Empty picks the most detailed one that fits.'
+    description: 'light, medium, aggressive or ultra. Empty decides per file, as much detail as fits.'
     required: false
     default: ''
   max_tokens:

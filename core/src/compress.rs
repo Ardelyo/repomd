@@ -11,7 +11,7 @@ use crate::discover::{extension, FileRole};
 use crate::syntax::{self, FoldOptions};
 use regex::Regex;
 use serde_json::Value;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 
 pub struct Compressed {
@@ -21,8 +21,8 @@ pub struct Compressed {
 }
 
 pub struct Context<'a> {
-    /// Names defined anywhere in the repository.
-    pub known: &'a HashSet<String>,
+    /// Names defined in the repository, per language family.
+    pub known: &'a HashMap<&'static str, HashSet<String>>,
     pub include_tests: bool,
 }
 
@@ -83,13 +83,14 @@ fn code(content: &str, ext: &str, level: u8, cx: &Context) -> (String, &'static 
 }
 
 fn script(content: &str, ext: &str, level: u8, first_line: usize, cx: &Context) -> String {
+    let none = HashSet::new();
     let options = FoldOptions {
         max_body_lines: if level == 2 { 12 } else { 1 },
         max_literal_lines: if level == 2 { 25 } else { 5 },
         trim_comments: level >= 3,
         squash_imports: level >= 3,
         keep_tests: cx.include_tests,
-        known: cx.known,
+        known: cx.known.get(syntax::family(ext)).unwrap_or(&none),
     };
     if level >= 4 {
         if let Some(outline) = syntax::outline(content, ext, first_line) {

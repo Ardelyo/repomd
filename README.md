@@ -44,7 +44,7 @@
 - **Aman Ditempel** — `.env`, file kunci, dan token yang formatnya dikenali tidak ikut masuk ke output.
 - **Kompresi Semantik** — Bukan pemotongan acak. Isi fungsi yang panjang dilipat menjadi catatan seperti `{ … 42 lines; calls loadUser }`, sedangkan signature-nya tetap ada. Memakai tree-sitter untuk Rust, Python, JavaScript, TypeScript, Go, Java, PHP, Ruby, C, dan C++.
 - **Lokal & Remote** — Bekerja langsung pada direktori lokal maupun URL GitHub, tanpa perlu clone manual.
-- **Empat Level Preset** — Dari `light` hingga `ultra`. Tanpa `-p`, `repomd` memilih yang paling detail yang masih muat.
+- **Empat Level Preset** — Dari `light` hingga `ultra`. Tanpa `-p`, detail dipilih per file: file terpenting paling lengkap, sisanya diringkas supaya muat.
 - **Anggaran Token Pasti** — Batas `-t` berlaku untuk seluruh output dan dicek pada hasil akhirnya. Kalau tidak muat, file yang kurang penting diringkas lebih dulu.
 - **Siap CI/CD** — Output format JSON tersedia untuk integrasi dengan pipeline otomatis.
 
@@ -141,7 +141,7 @@ Perintah ini menampilkan skor, peran, dan jumlah pemakai setiap file, serta daft
 | Flag | Keterangan · Description |
 |:---|:---|
 | `-t, --tokens <NUM>` | Batas token seluruh output, misalnya `30000` atau `128k` (default: `50k`) |
-| `-p, --preset <STR>` | `light` · `medium` · `aggressive` · `ultra` (default: yang paling detail yang muat) |
+| `-p, --preset <STR>` | `light` · `medium` · `aggressive` · `ultra` (default: dipilih per file, sedetail yang muat) |
 | `-f, --focus <KATA>` | Yang sedang dikerjakan; file yang cocok tampil utuh dan paling atas |
 | `-o, --output <FILE>` | File tujuan, atau `-` untuk standard output (default: `repo.md`) |
 | `--include-tests` | Ikutkan file tes (default: tidak ikut) |

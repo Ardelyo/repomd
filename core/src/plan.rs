@@ -1,11 +1,11 @@
 //! Decides how much of each file to show so the whole output fits the token budget.
 //!
-//! Every file starts at the preset's level. If that does not fit, all files first get their
-//! smallest form in order of importance, then the most important ones are upgraded again
+//! Every file starts at the preset's level, or complete without a preset. If that does not fit,
+//! all files first get their smallest form, then the most important ones are upgraded again
 //! while there is room. The final text is measured, so the budget is a hard limit.
 
 use crate::compress::{compress, Compressed, Context};
-use crate::discover::{extension, ScoredFile};
+use crate::discover::{extension, FileRole, ScoredFile};
 use crate::ingest::Scan;
 use crate::render::{self, Block, Overview};
 use crate::{count_tokens, syntax, FileDetail, GenerationStats, Omission, OmitReason, Preset};
@@ -14,7 +14,7 @@ use std::collections::{HashMap, HashSet};
 
 pub struct Options {
     pub project: String,
-    /// `None` picks the most detailed preset that fits the budget.
+    /// `None` chooses the detail per file, as much as the budget allows.
     pub preset: Option<Preset>,
     pub budget: usize,
     pub include_tests: bool,
@@ -43,11 +43,6 @@ struct Item {
 }
 
 impl Item {
-    /// The most detailed variant that is not more detailed than `level`.
-    fn at_level(&self, level: u8) -> usize {
-        self.variants.iter().rposition(|v| v.level <= level).unwrap_or(0)
-    }
-
     fn cost(&self) -> usize {
         self.chosen.map_or(0, |v| self.variants[v].tokens)
     }
@@ -75,15 +70,28 @@ pub fn omit_where(scan: &mut Scan, reason: OmitReason, matches: impl Fn(&ScoredF
 }
 
 /// Function and type names that identify something in this repository.
-fn known_names(files: &[ScoredFile]) -> HashSet<String> {
-    let per_file: Vec<HashSet<String>> =
-        files.par_iter().map(|f| syntax::definitions(&f.content, &extension(&f.path)).into_iter().collect()).collect();
-    let mut seen: HashMap<String, usize> = HashMap::new();
-    for name in per_file.into_iter().flatten() {
-        *seen.entry(name).or_default() += 1;
+fn known_names(files: &[ScoredFile]) -> HashMap<&'static str, HashSet<String>> {
+    let per_file: Vec<(&'static str, HashSet<String>)> = files
+        .par_iter()
+        .map(|f| {
+            let ext = extension(&f.path);
+            (syntax::family(&ext), syntax::definitions(&f.content, &ext).into_iter().collect())
+        })
+        .collect();
+    let mut seen: HashMap<(&'static str, String), usize> = HashMap::new();
+    for (family, names) in per_file {
+        for name in names {
+            *seen.entry((family, name)).or_default() += 1;
+        }
     }
     // Names such as `new`, `get` or `render` exist everywhere and would point nowhere.
-    seen.into_iter().filter(|(name, files)| name.chars().count() >= 4 && *files <= 2).map(|(name, _)| name).collect()
+    let mut known: HashMap<&'static str, HashSet<String>> = HashMap::new();
+    for ((family, name), files) in seen {
+        if name.chars().count() >= 4 && files <= 2 {
+            known.entry(family).or_default().insert(name);
+        }
+    }
+    known
 }
 
 fn variants(file: &ScoredFile, from: u8, to: u8, cx: &Context) -> Vec<Variant> {
@@ -99,12 +107,15 @@ fn variants(file: &ScoredFile, from: u8, to: u8, cx: &Context) -> Vec<Variant> {
     out
 }
 
-fn start_level(file: &ScoredFile, preset: Preset, has_focus: bool) -> u8 {
-    match (has_focus, file.focused) {
-        (true, true) => 1,
-        // With a focus, everything else is context: signatures are enough.
-        (true, false) => preset.level().max(3),
-        (false, _) => preset.level(),
+/// The most detailed level a file may get. Automatic mode starts from full files.
+fn start_level(file: &ScoredFile, preset: Option<Preset>, has_focus: bool) -> u8 {
+    match (has_focus, file.focused, preset) {
+        (true, true, _) => 1,
+        // With a focus, everything else is context.
+        (true, false, None) => 2,
+        (true, false, Some(p)) => p.level().max(3),
+        (false, _, None) => 1,
+        (false, _, Some(p)) => p.level(),
     }
 }
 
@@ -114,40 +125,21 @@ pub fn build(scan: Scan, options: &Options) -> anyhow::Result<Planned> {
     let cx = Context { known: &known, include_tests: options.include_tests };
     let secrets_removed = files.iter().map(|f| f.redacted).sum();
     let focus_files: Vec<String> = files.iter().filter(|f| f.focused).map(|f| f.path.clone()).collect();
-
     let has_focus = options.focus.is_some();
 
+    // First see whether everything fits at the most detailed level that is allowed.
     let mut items: Vec<Item> = files
         .into_par_iter()
         .map(|file| {
-            // Without a budget problem only one level is needed; automatic mode has to compare them.
-            let (from, to) = match options.preset {
-                Some(p) => (start_level(&file, p, has_focus), start_level(&file, p, has_focus)),
-                None => (start_level(&file, Preset::Light, has_focus), 4),
-            };
-            let variants = variants(&file, from, to, &cx);
+            let level = start_level(&file, options.preset, has_focus);
+            let variants = variants(&file, level, level, &cx);
             Item { source_tokens: count_tokens(&file.content), file, variants, chosen: Some(0) }
         })
         .collect();
 
-    let short_frame = |preset: Preset, items: &[Item], omitted: &[Omission]| {
-        let overview = Overview::new(options, preset, &items.iter().map(|i| &i.file).collect::<Vec<_>>());
-        count_tokens(&write(&overview, items, omitted, 0)) - count_tokens(&write_body(items))
-    };
-    let preset = options.preset.unwrap_or_else(|| {
-        Preset::ALL
-            .into_iter()
-            .find(|p| {
-                items.iter_mut().for_each(|i| i.chosen = Some(i.at_level(start_level(&i.file, *p, has_focus))));
-                let files: usize = items.iter().map(Item::cost).sum();
-                files + short_frame(*p, &items, &omitted) + options.budget / 50 <= options.budget
-            })
-            // Nothing fits completely: mix levels, starting from the balanced one.
-            .unwrap_or_default()
-    });
-    items.iter_mut().for_each(|i| i.chosen = Some(i.at_level(start_level(&i.file, preset, has_focus))));
-
-    let overview = Overview::new(options, preset, &items.iter().map(|i| &i.file).collect::<Vec<_>>());
+    let shown: Vec<&ScoredFile> = items.iter().map(|i| &i.file).collect();
+    let mut preset = options.preset.or(Some(Preset::Light));
+    let mut overview = Overview::new(options, preset, &shown);
     let wanted: usize = items.iter().map(Item::cost).sum();
     let mut frame = frame_budget(options.budget, wanted);
     let mut markdown = write(&overview, &items, &omitted, frame);
@@ -155,10 +147,15 @@ pub fn build(scan: Scan, options: &Options) -> anyhow::Result<Planned> {
     let mut full_preset = total;
 
     if total > options.budget {
-        full_preset = wanted + short_frame(preset, &items, &omitted) + options.budget / 50;
+        let short_frame = count_tokens(&write(&overview, &items, &omitted, 0)).saturating_sub(wanted);
+        // The advice has to hold when it is followed, so leave the same margin as the packing below.
+        full_preset = wanted + short_frame + (wanted + short_frame) / 40;
+
+        preset = options.preset;
+        overview = Overview::new(options, preset, &shown);
         frame = options.budget / 8;
         items.par_iter_mut().for_each(|item| {
-            let level = start_level(&item.file, preset, has_focus);
+            let level = start_level(&item.file, options.preset, has_focus);
             item.variants = variants(&item.file, level, 4, &cx);
         });
         pack(&mut items, options.budget.saturating_sub(frame + options.budget / 50));
@@ -198,8 +195,8 @@ pub fn build(scan: Scan, options: &Options) -> anyhow::Result<Planned> {
         source_tokens: included.iter().map(|i| i.source_tokens).sum(),
         token_budget: options.budget,
         tokens_for_full_preset: full_preset.max(total),
-        preset_name: preset.name().to_string(),
-        preset_level: preset.level(),
+        preset_name: preset.map_or("auto", Preset::name).to_string(),
+        preset_level: preset.map_or(0, Preset::level),
         automatic_preset: options.preset.is_none(),
         processing_time_ms: 0,
         output_bytes: markdown.len(),
@@ -231,42 +228,62 @@ fn frame_budget(budget: usize, files: usize) -> usize {
     budget.saturating_sub(files + budget / 50).max(budget / 8)
 }
 
-/// `items` are in order of importance.
+/// Chooses a variant for every item. `items` are in order of importance.
 fn pack(items: &mut [Item], room: usize) {
     let mut used = 0;
     items.iter_mut().for_each(|i| i.chosen = None);
 
-    // Breadth first, but leave room so the most important files can be more than an outline.
-    // A file with a huge outline waits until the others had their turn.
-    let add_smallest = |items: &mut [Item], used: &mut usize, limit: usize, largest: usize| {
-        for item in items.iter_mut().filter(|i| i.chosen.is_none()) {
-            let smallest = item.variants.len() - 1;
-            let cost = item.variants[smallest].tokens;
-            if *used + cost <= limit && (cost <= largest || item.file.focused) {
-                item.chosen = Some(smallest);
-                *used += cost;
-            }
-        }
+    // Breadth first: every file in its smallest form. If not even that fits, a file with
+    // a huge outline waits, and some room stays free for detail in the important files.
+    let smallest: usize = items.iter().map(|i| i.variants[i.variants.len() - 1].tokens).sum();
+    let steps = if smallest <= room {
+        vec![(room, room)]
+    } else {
+        vec![(room * 6 / 10, room / 40), (room * 7 / 10, room / 10)]
     };
-    add_smallest(items, &mut used, room * 6 / 10, room / 40);
-    add_smallest(items, &mut used, room * 7 / 10, room / 10);
+    for (limit, largest) in steps {
+        add_smallest(items, &mut used, limit, largest);
+    }
 
-    // One huge file must not push out many useful ones, unless it is what the user asked about.
-    let share = room / 4;
-    for item in items.iter_mut() {
+    // Then depth: what the user asked about, signatures for all code, bodies, and last full text.
+    upgrade(items, &mut used, room, 1, |f| f.focused);
+    upgrade(items, &mut used, room, 3, is_code);
+    upgrade(items, &mut used, room, 2, is_code);
+    upgrade(items, &mut used, room, 1, |_| true);
+    add_smallest(items, &mut used, room, room);
+}
+
+fn is_code(file: &ScoredFile) -> bool {
+    matches!(file.role, FileRole::CoreLogic | FileRole::EntryPoint | FileRole::Interface | FileRole::Schema)
+}
+
+fn add_smallest(items: &mut [Item], used: &mut usize, limit: usize, largest: usize) {
+    for item in items.iter_mut().filter(|i| i.chosen.is_none()) {
+        let last = item.variants.len() - 1;
+        let cost = item.variants[last].tokens;
+        if *used + cost <= limit && (cost <= largest || item.file.focused) {
+            item.chosen = Some(last);
+            *used += cost;
+        }
+    }
+}
+
+/// Gives matching files the most detailed variant from `level` on that still fits.
+fn upgrade(items: &mut [Item], used: &mut usize, room: usize, level: u8, matches: impl Fn(&ScoredFile) -> bool) {
+    for item in items.iter_mut().filter(|i| matches(&i.file)) {
         let Some(current) = item.chosen else { continue };
-        let limit = if item.file.focused { room } else { share };
+        // One huge file must not use up the room of many others, unless the user asked for it.
+        let limit = if item.file.focused { room } else { room / 4 };
         let cost = item.variants[current].tokens;
         let better = (0..current).find(|v| {
-            let tokens = item.variants[*v].tokens;
-            tokens <= limit && used - cost + tokens <= room
+            let variant = &item.variants[*v];
+            variant.level >= level && variant.tokens <= limit && *used - cost + variant.tokens <= room
         });
         if let Some(better) = better {
-            used = used - cost + item.variants[better].tokens;
+            *used = *used - cost + item.variants[better].tokens;
             item.chosen = Some(better);
         }
     }
-    add_smallest(items, &mut used, room, room);
 }
 
 fn blocks(items: &[Item]) -> Vec<Block<'_>> {
@@ -277,10 +294,6 @@ fn blocks(items: &[Item]) -> Vec<Block<'_>> {
             Some(Block { file: &i.file, detail: v.detail, text: &v.text })
         })
         .collect()
-}
-
-fn write_body(items: &[Item]) -> String {
-    render::body(&blocks(items))
 }
 
 fn write(overview: &Overview, items: &[Item], omitted: &[Omission], frame_tokens: usize) -> String {

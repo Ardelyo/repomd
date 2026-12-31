@@ -123,7 +123,7 @@ def measure(binary, repo, ref, language, folder):
     row["budget"] = {
         "limit": BUDGET,
         "tokens": counted,
-        "preset": stats["preset_name"],
+        "complete": sum(f["detail"] == "full" for f in stats["file_details"]),
         "files": stats["files_included"],
         "seconds": round(statistics.median(times), 2),
     }
@@ -172,14 +172,14 @@ def report(rows, version):
         "",
         f"## Default run: at most {BUDGET:,} tokens",
         "",
-        "`repomd <folder>` without options. It picks the most detailed preset that fits.",
+        "`repomd <folder>` without options. The most important files get the most detail.",
         "",
-        "| Repository | Files shown | Output tokens | Preset | Time |",
-        "|:---|---:|---:|:---|---:|",
+        "| Repository | Files shown | Of those in full | Output tokens | Time |",
+        "|:---|---:|---:|---:|---:|",
     ]
     for r in rows:
         b = r["budget"]
-        lines.append(f"| {r['repo']} | {b['files']} of {r['files']} | {b['tokens']:,} | {b['preset']} | {b['seconds']:.2f} s |")
+        lines.append(f"| {r['repo']} | {b['files']} of {r['files']} | {b['complete']} | {b['tokens']:,} | {b['seconds']:.2f} s |")
     lines += [
         "",
         "## Method",

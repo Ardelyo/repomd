@@ -10,7 +10,7 @@ use std::time::Duration;
 const EXAMPLES: &str = "\
 Examples:
   repomd                              Ask a few questions, then write repo.md
-  repomd .                            This folder, best detail that fits 50k tokens
+  repomd .                            This folder, as much detail as fits 50k tokens
   repomd owner/repo                   A GitHub repository, no clone needed
   repomd . --focus \"login session\"    Full code for what matches, signatures for the rest
   repomd . -p ultra --copy            Smallest form, straight to the clipboard
@@ -59,7 +59,7 @@ struct GenerateArgs {
     #[arg(short, long, value_parser = parse_tokens, default_value = "50k")]
     tokens: usize,
 
-    /// How much detail to keep [default: the most detailed one that fits]
+    /// How much detail to keep [default: decided per file, as much as fits]
     #[arg(short, long)]
     preset: Option<PresetArg>,
 
@@ -188,21 +188,17 @@ fn print_summary(stats: &GenerationStats, destination: &str) {
     );
     let used = stats.total_tokens * 100 / stats.token_budget.max(1);
     eprintln!("  Budget   {} {used}% of {}", s(bar(used)).cyan(), grouped(stats.token_budget));
-    let chosen = if stats.automatic_preset { " (picked for you)" } else { "" };
-    let describe = Preset::from_name(&stats.preset_name).map_or("", Preset::describe);
-    eprintln!("  Preset   {}{chosen}, {describe}", s(&stats.preset_name).bold());
+    let detail = match Preset::from_name(&stats.preset_name) {
+        Some(p) if !stats.automatic_preset => format!("{}, {}", s(p.name()).bold(), p.describe()),
+        Some(_) => "everything fits in full".to_string(),
+        None => "most complete for the most important files".to_string(),
+    };
+    eprintln!("  Detail   {detail}");
 
-    let mut details: Vec<(&str, usize)> = Vec::new();
-    for file in &stats.file_details {
-        let label = file.detail.split(',').next().unwrap_or("");
-        match details.iter_mut().find(|d| d.0 == label) {
-            Some(d) => d.1 += 1,
-            None => details.push((label, 1)),
-        }
-    }
-    details.sort_by_key(|d| std::cmp::Reverse(d.1));
-    let details: Vec<String> = details.iter().map(|(d, n)| format!("{n} {d}")).collect();
-    eprintln!("  Files    {} shown: {}", grouped(stats.files_included), details.join(", "));
+    let full = stats.file_details.iter().filter(|f| f.detail == "full").count();
+    let shortened = stats.files_included - full;
+    let more = if shortened > 0 { ", -v lists them" } else { "" };
+    eprintln!("  Files    {full} in full, {shortened} shortened{more}");
 
     let mut reasons: Vec<(OmitReason, usize)> = Vec::new();
     for o in stats.omitted.iter().filter(|o| o.reason != OmitReason::Empty) {
@@ -232,9 +228,13 @@ fn print_summary(stats: &GenerationStats, destination: &str) {
     if stats.tokens_for_full_preset > stats.token_budget {
         let suggestion = stats.tokens_for_full_preset.div_ceil(1000);
         eprintln!(
-            "  {} Less important files were shortened to fit. For all of them at {}: {}",
+            "  {} Less important files were shortened to fit. {} needs {}",
             s("Tip").cyan(),
-            stats.preset_name,
+            if stats.automatic_preset {
+                "Everything in full".to_string()
+            } else {
+                format!("Everything at {}", stats.preset_name)
+            },
             s(format!("-t {suggestion}k")).bold()
         );
         if stats.focus_files.is_empty() {
@@ -410,7 +410,7 @@ fn inspect(args: InspectArgs) -> anyhow::Result<()> {
 }
 
 fn show_config() {
-    println!("Defaults\n  tokens   {}\n  output   repo.md\n  tests    left out\n  preset   the most detailed one that fits\n", grouped(DEFAULT_TOKENS));
+    println!("Defaults\n  tokens   {}\n  output   repo.md\n  tests    left out\n  preset   decided per file, as much detail as fits\n", grouped(DEFAULT_TOKENS));
     println!("Presets");
     for p in Preset::ALL {
         println!("  {:<11} {}", p.name(), p.describe());

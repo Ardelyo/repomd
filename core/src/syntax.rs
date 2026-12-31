@@ -47,8 +47,21 @@ fn grammar(ext: &str) -> Option<Language> {
     })
 }
 
-pub fn is_supported(ext: &str) -> bool {
-    grammar(ext).is_some()
+/// Languages that can call each other's functions.
+pub fn family(ext: &str) -> &'static str {
+    match ext {
+        "js" | "jsx" | "mjs" | "cjs" | "ts" | "tsx" | "mts" | "cts" | "vue" | "svelte" | "astro" | "html" | "htm" => {
+            "js"
+        }
+        "c" | "h" | "cpp" | "cc" | "cxx" | "hpp" | "hh" => "c",
+        "py" | "pyi" => "py",
+        "rs" => "rs",
+        "go" => "go",
+        "java" => "java",
+        "php" => "php",
+        "rb" => "rb",
+        _ => "",
+    }
 }
 
 fn parse(content: &str, ext: &str) -> Option<Tree> {
@@ -311,7 +324,10 @@ impl<'a> Folder<'a> {
                     node.child_by_field_name("name")
                 }
                 "new_expression" => node.child_by_field_name("constructor"),
-                "jsx_opening_element" | "jsx_self_closing_element" => node.child_by_field_name("name"),
+                // `<Navbar/>` is a component of the project, `<label>` is HTML.
+                "jsx_opening_element" | "jsx_self_closing_element" => node
+                    .child_by_field_name("name")
+                    .filter(|n| text(n, folder.src).starts_with(|c: char| c.is_uppercase())),
                 _ => None,
             };
             if let Some(callee) = callee {
@@ -598,7 +614,15 @@ impl Outline<'_> {
                     if is_file_wrapper(&function, self.src) && !is_suite_call(node, self.src) {
                         return self.visit(&function, indent, depth + 1);
                     }
-                    self.emit(node, function.start_byte(), indent, "");
+                    // `app.get('/users', …)` and `it('works', …)` are named; `items.map(…)` is just code.
+                    let args = node.child_by_field_name("arguments");
+                    let named = args.and_then(|a| a.named_child(0)).filter(|a| a.kind().contains("string"));
+                    if let Some(name) = named {
+                        self.emit(node, name.end_byte(), indent, "");
+                        if let Some(last) = self.out.last_mut() {
+                            last.push(')');
+                        }
+                    }
                     if let Some(body) = function.child_by_field_name("body").filter(|_| is_suite_call(node, self.src)) {
                         self.visit_children(&body, indent + 1, depth);
                     }
@@ -632,10 +656,15 @@ fn first_function<'a>(value: &Node<'a>, depth: usize) -> Option<Node<'a>> {
     if is_function(value) {
         return Some(*value);
     }
-    if value.kind() == "call_expression" && depth < 4 {
+    if value.kind() == "call_expression" && depth < 4 && !is_method_call(value) {
         return children(&value.child_by_field_name("arguments")?).iter().find_map(|a| first_function(a, depth + 1));
     }
     None
+}
+
+/// `items.map(x => …)` produces data, unlike `memo(() => …)`, which produces a component.
+fn is_method_call(call: &Node) -> bool {
+    call.child_by_field_name("function").is_some_and(|f| f.kind() == "member_expression")
 }
 
 // ─── Definitions ────────────────────────────────────────────────────────────

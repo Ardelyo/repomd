@@ -24,7 +24,7 @@ pub struct Block<'a> {
 /// Facts about the project that do not depend on what fits.
 pub struct Overview {
     project: String,
-    preset: Preset,
+    preset: Option<Preset>,
     focus: Option<String>,
     languages: String,
     version: Option<String>,
@@ -34,7 +34,7 @@ pub struct Overview {
 }
 
 impl Overview {
-    pub fn new(options: &Options, preset: Preset, files: &[&ScoredFile]) -> Self {
+    pub fn new(options: &Options, preset: Option<Preset>, files: &[&ScoredFile]) -> Self {
         let mut bytes: HashMap<&str, usize> = HashMap::new();
         for file in files {
             let is_code = !matches!(file.role, FileRole::Documentation | FileRole::DataFile | FileRole::Config);
@@ -146,7 +146,7 @@ pub fn file_block(file: &ScoredFile, detail: &str, text: &str) -> String {
     format!("### {}\n{}\n{fence}{tag}\n{text}\n{fence}\n\n", file.path, about.join(" · "))
 }
 
-pub fn body(blocks: &[Block]) -> String {
+fn body(blocks: &[Block]) -> String {
     blocks.iter().map(|b| file_block(b.file, b.detail, b.text)).collect()
 }
 
@@ -179,10 +179,11 @@ fn head(o: &Overview, blocks: &[Block], omitted: &[Omission], source: usize, bod
     out.push_str(&format!(
         "This is the {} repository in one file, made by repomd. {}.\n",
         o.project,
-        if o.focus.is_some() {
-            "Files that match the focus are complete, the others are reduced to signatures or less".to_string()
-        } else {
-            format!("Preset {}: {}", o.preset.name(), o.preset.describe())
+        match (&o.focus, o.preset) {
+            (Some(_), _) =>
+                "Files that match the focus come first and are complete, the others are shortened".to_string(),
+            (None, Some(p)) => format!("Preset {}: {}", p.name(), p.describe()),
+            (None, None) => "The most important files are the most complete, the others are shortened".to_string(),
         }
     ));
     if blocks.iter().any(|b| b.detail != "full") {
@@ -190,7 +191,7 @@ fn head(o: &Overview, blocks: &[Block], omitted: &[Omission], source: usize, bod
     }
     if let Some(focus) = &o.focus {
         let full: Vec<&str> = blocks.iter().filter(|b| b.file.focused).map(|b| b.file.path.as_str()).collect();
-        out.push_str(&format!("Focus \"{focus}\": {} come first.\n", full.join(", ")));
+        out.push_str(&format!("Focus \"{focus}\": {}\n", full.join(", ")));
     }
 
     out.push_str("\n## Overview\n\n");
