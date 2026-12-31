@@ -1,8 +1,8 @@
-use std::path::PathBuf;
-use std::fs;
-use std::time::SystemTime;
+//! What a file is (its role and language) and how much it matters.
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+use std::path::Path;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum FileRole {
     CoreLogic,
     EntryPoint,
@@ -17,142 +17,348 @@ pub enum FileRole {
 }
 
 impl FileRole {
-    pub fn rd_weight(&self) -> f32 {
+    fn weight(self) -> f32 {
         match self {
-            FileRole::CoreLogic => 1.00,
-            FileRole::EntryPoint => 0.90,
-            FileRole::Interface => 0.85,
-            FileRole::Schema => 0.80,
-            FileRole::Config => 0.65,
-            FileRole::Test => 0.50,
-            FileRole::Documentation => 0.75,
-            FileRole::DataFile => 0.30,
+            FileRole::EntryPoint => 0.95,
+            FileRole::CoreLogic | FileRole::Interface | FileRole::Schema => 0.80,
+            FileRole::Config => 0.45,
+            FileRole::Documentation => 0.40,
+            FileRole::Test => 0.30,
+            FileRole::DataFile => 0.20,
             FileRole::StyleSheet => 0.10,
-            FileRole::Generated => 0.00,
+            FileRole::Generated => 0.0,
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            FileRole::CoreLogic => "code",
+            FileRole::EntryPoint => "entry point",
+            FileRole::Interface => "types",
+            FileRole::Schema => "schema",
+            FileRole::Config => "config",
+            FileRole::Test => "test",
+            FileRole::Documentation => "docs",
+            FileRole::DataFile => "data",
+            FileRole::StyleSheet => "styles",
+            FileRole::Generated => "generated",
         }
     }
 }
 
+/// A readable file. `path` is relative to the repository root and always uses `/`.
 #[derive(Debug, Clone)]
 pub struct ScoredFile {
-    pub path: PathBuf,
+    pub path: String,
     pub content: String,
     pub role: FileRole,
-    pub cps: f32,
-    pub compression_level: u8,
+    /// 0.0 to 1.0, higher is more important.
+    pub score: f32,
+    /// How many files in the repository import this one.
+    pub used_by: usize,
+    /// Matches the `focus` query, so it is kept in full.
+    pub focused: bool,
+    pub redacted: usize,
 }
 
-pub fn classify_role(path: &std::path::Path, content: &str) -> FileRole {
-    let path_str = path.to_string_lossy().to_lowercase();
-    let name = path.file_name().unwrap_or_default().to_string_lossy();
-    let name_lower = name.to_lowercase();
-    
-    // 1. Path pattern
-    if path_str.contains("/dist/") || path_str.contains("/node_modules/") 
-        || path_str.contains("/.next/") || path_str.contains("/target/") 
-        || path_str.contains("/build/") || path_str.contains("/.git/") 
-        || path_str.contains("/__pycache__/") {
-        return FileRole::Generated;
-    }
+pub fn file_name(path: &str) -> &str {
+    path.rsplit('/').next().unwrap_or(path)
+}
 
-    // 2. Filename exact match & Content analysis for Build Artifacts
-    if name_lower == "package-lock.json" || name_lower == "cargo.lock" 
-        || name_lower == "yarn.lock" || name_lower.ends_with(".lock") 
-        || name_lower.ends_with(".resolved") || name_lower == "check.json"
-        || (name_lower.starts_with("cargo-") && name_lower.ends_with(".json")) {
-        return FileRole::Generated;
-    }
-    
-    if name_lower.ends_with(".json") && (content.contains(r#""reason":"compiler-artifact""#) || content.contains(r#""reason": "compiler-artifact""#)) {
-        return FileRole::Generated;
-    }
+pub fn extension(path: &str) -> String {
+    Path::new(file_name(path)).extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default()
+}
 
-    if name_lower.contains("test") || name_lower.contains("spec") || path_str.contains("/tests/") || path_str.contains("/spec/") {
+/// Images, archives, fonts and other formats that are never useful as text.
+pub fn is_asset(path: &str) -> bool {
+    matches!(
+        extension(path).as_str(),
+        "png"
+            | "jpg"
+            | "jpeg"
+            | "gif"
+            | "bmp"
+            | "webp"
+            | "avif"
+            | "ico"
+            | "icns"
+            | "svg"
+            | "psd"
+            | "mp3"
+            | "wav"
+            | "ogg"
+            | "flac"
+            | "mp4"
+            | "mov"
+            | "avi"
+            | "webm"
+            | "mkv"
+            | "zip"
+            | "gz"
+            | "tar"
+            | "rar"
+            | "7z"
+            | "jar"
+            | "exe"
+            | "dll"
+            | "so"
+            | "dylib"
+            | "a"
+            | "o"
+            | "bin"
+            | "wasm"
+            | "woff"
+            | "woff2"
+            | "ttf"
+            | "otf"
+            | "eot"
+            | "pdf"
+            | "docx"
+            | "xlsx"
+            | "pptx"
+            | "pyc"
+            | "class"
+            | "db"
+            | "sqlite"
+            | "glb"
+            | "onnx"
+            | "pt"
+            | "safetensors"
+    )
+}
+
+/// Generated by path alone, so the file does not even have to be read.
+pub fn is_generated_path(path: &str) -> bool {
+    let lower = path.to_lowercase();
+    let mut parts: Vec<&str> = lower.split('/').collect();
+    let name = parts.pop().unwrap_or("");
+    let in_output_dir = parts.iter().any(|d| {
+        matches!(
+            *d,
+            "dist"
+                | "build"
+                | "target"
+                | "out"
+                | "node_modules"
+                | "vendor"
+                | "coverage"
+                | ".next"
+                | ".nuxt"
+                | ".svelte-kit"
+                | ".turbo"
+                | ".venv"
+                | "venv"
+                | "__pycache__"
+        )
+    });
+    in_output_dir
+        || matches!(name, "package-lock.json" | "pnpm-lock.yaml" | "go.sum" | "npm-shrinkwrap.json")
+        || [".lock", ".lockb", ".resolved", ".map", ".min.js", ".min.css", ".pb.go", "_pb2.py", ".g.dart"]
+            .iter()
+            .any(|suffix| name.ends_with(suffix))
+}
+
+fn is_generated_content(ext: &str, content: &str) -> bool {
+    let head: String = content.lines().take(5).collect::<Vec<_>>().join("\n");
+    if head.contains("@generated") || head.contains("Code generated by") {
+        return true;
+    }
+    if ext == "json" && content.starts_with("{\"reason\":\"compiler-") {
+        return true;
+    }
+    // Minified bundles: a few enormous lines.
+    matches!(ext, "js" | "mjs" | "css") && content.len() > 5_000 && content.len() / content.lines().count().max(1) > 500
+}
+
+/// Matches whole words only: `latest.ts` and `inspector.ts` are not tests.
+fn is_test(path: &str) -> bool {
+    let name = file_name(path);
+    let dirs = &path[..path.len() - name.len()];
+    if dirs.split('/').any(|d| {
+        matches!(
+            d.to_lowercase().as_str(),
+            "test" | "tests" | "__tests__" | "spec" | "specs" | "e2e" | "testdata" | "__mocks__" | "__snapshots__"
+        )
+    }) {
+        return true;
+    }
+    let stem = name.split_once('.').map_or(name, |(s, _)| s);
+    let words = name.split(['.', '_', '-']).map(str::to_lowercase);
+    words.into_iter().any(|w| matches!(w.as_str(), "test" | "tests" | "spec" | "conftest"))
+        || ["Test", "Tests", "Spec"].iter().any(|s| stem.len() > s.len() && stem.ends_with(s))
+}
+
+pub fn classify_role(path: &str, content: &str) -> FileRole {
+    let ext = extension(path);
+    let name = file_name(path).to_lowercase();
+    let stem = name.split_once('.').map_or(name.as_str(), |(s, _)| s);
+
+    if is_generated_path(path) || is_generated_content(&ext, content) {
+        return FileRole::Generated;
+    }
+    if is_test(path) {
         return FileRole::Test;
     }
-
-    if name_lower == "main.rs" || name_lower == "lib.rs" || name_lower == "mod.rs" 
-        || name_lower == "index.ts" || name_lower == "index.js" || name_lower == "app.py" 
-        || name_lower == "app.tsx" || name_lower == "page.tsx" || name_lower == "layout.tsx" {
-        return FileRole::EntryPoint;
+    if matches!(name.as_str(), "package.json" | "composer.json" | "deno.json" | "manifest.json")
+        || (name.starts_with("tsconfig") && ext == "json")
+        || name.contains(".config.")
+        || name.contains("rc.")
+    {
+        return FileRole::Config;
     }
-    
-    match path.extension().and_then(|s| s.to_str()) {
-        Some(ext) => match ext.to_lowercase().as_str() {
-            "css" | "scss" | "less" | "styl" => FileRole::StyleSheet,
-            "json" | "csv" | "sql" => FileRole::DataFile,
-            "md" | "mdx" | "rst" | "txt" | "html" | "htm" => FileRole::Documentation,
-            "toml" | "yaml" | "yml" | "env" | "conf" | "properties" | "ini" => FileRole::Config,
-            "d.ts" | "graphql" | "proto" | "prisma" => FileRole::Schema,
-            "rs" | "ts" | "js" | "py" | "go" | "java" | "c" | "cpp" | "h" | "tsx" | "jsx" => {
-                if name_lower.contains("types") || name_lower.contains("interface") {
-                    FileRole::Interface
-                } else {
-                    FileRole::CoreLogic
-                }
-            },
-            "png" | "jpg" | "jpeg" | "gif" | "mp4" | "exe" | "dll" | "so" | "woff" | "woff2" | "pdf" => FileRole::Generated, // Dropped
-            "pb.go" | "min.js" => FileRole::Generated,
-            _ => FileRole::CoreLogic,
-        },
-        None => {
-            if name_lower == "dockerfile" || name_lower == "makefile" {
-                FileRole::Config
-            } else {
-                FileRole::CoreLogic
-            }
+    match ext.as_str() {
+        "css" | "scss" | "sass" | "less" | "styl" => FileRole::StyleSheet,
+        "json" | "jsonl" | "ndjson" | "csv" | "tsv" | "xml" | "ipynb" | "log" => FileRole::DataFile,
+        "sql" if !content.to_lowercase().contains("create table") => FileRole::DataFile,
+        "sql" | "graphql" | "gql" | "proto" | "prisma" => FileRole::Schema,
+        "md" | "mdx" | "rst" | "txt" | "adoc" => FileRole::Documentation,
+        "html" | "htm" if !content.contains("<script") => FileRole::Documentation,
+        "toml" | "yaml" | "yml" | "env" | "conf" | "properties" | "ini" | "cfg" | "mod" | "gradle" | "example"
+        | "sample" => FileRole::Config,
+        "" => FileRole::Config,
+        _ if name.ends_with(".d.ts") || matches!(stem, "types" | "interfaces" | "typings") => FileRole::Interface,
+        _ if matches!(stem, "main" | "__main__" | "app" | "server" | "cli" | "manage" | "wsgi" | "asgi")
+            || (matches!(stem, "index" | "lib" | "layout") && path.split('/').count() <= 4) =>
+        {
+            FileRole::EntryPoint
         }
+        _ => FileRole::CoreLogic,
     }
 }
 
-pub fn calculate_cps(role: &FileRole, path: &std::path::Path, content: &str, centrality: f32) -> f32 {
-    let rd_weight = role.rd_weight();
-    
-    // LogicDensity heuristic for Phase 1
-    // decision-making tokens: if, match, switch, ?, function, fn, class, inline intent comments
-    let mut decision_markers = 0;
-    let lines: Vec<&str> = content.lines().collect();
-    let total_lines = lines.len();
-    
-    if total_lines > 0 {
-        for line in &lines {
-            let l = line.trim();
-            if l.starts_with("if ") || l.starts_with("match ") || l.starts_with("switch ")
-                || l.starts_with("fn ") || l.starts_with("function ") || l.starts_with("class ")
-                || l.starts_with("pub fn ") || l.starts_with("struct ") || l.starts_with("impl ")
-                || l.contains("?") || l.contains("// why") || l.contains("// note") 
-                || l.contains("// FIXME") || l.contains("// TODO") {
-                decision_markers += 1;
-            }
+/// Importance from what the file is, how many files use it, and how much logic it holds.
+/// `usage` is the share of the most-imported file's import count (0.0 to 1.0).
+pub fn score(path: &str, content: &str, role: FileRole, usage: f32) -> f32 {
+    let name = file_name(path).to_lowercase();
+    let depth = path.split('/').count();
+    if depth == 1 && name.starts_with("readme") {
+        return 0.90;
+    }
+    let usage = if role == FileRole::EntryPoint { usage.max(0.36) } else { usage };
+    let mut score = role.weight() * 0.50 + usage.sqrt() * 0.35 + logic_density(content) * 0.15;
+    let supporting = path.to_lowercase().split('/').rev().skip(1).any(|d| {
+        matches!(
+            d,
+            "example"
+                | "examples"
+                | "docs"
+                | "doc"
+                | "demo"
+                | "demos"
+                | "benchmark"
+                | "benchmarks"
+                | "benches"
+                | "fixtures"
+                | "scripts"
+        )
+    });
+    if supporting {
+        score -= 0.20;
+    }
+    if name.starts_with(".git") || name == ".editorconfig" || name == ".dockerignore" {
+        score -= 0.15;
+    }
+    (score - depth.saturating_sub(3) as f32 * 0.01).clamp(0.01, 1.0)
+}
+
+/// Share of lines that branch or define something; 20% or more counts as dense.
+fn logic_density(content: &str) -> f32 {
+    const STARTS: [&str; 16] = [
+        "if ",
+        "if(",
+        "match ",
+        "switch",
+        "for ",
+        "while ",
+        "fn ",
+        "pub fn ",
+        "func ",
+        "def ",
+        "async ",
+        "function ",
+        "class ",
+        "impl ",
+        "struct ",
+        "export ",
+    ];
+    let mut total = 0usize;
+    let mut hits = 0usize;
+    for line in content.lines().map(str::trim).filter(|l| !l.is_empty()) {
+        total += 1;
+        hits += STARTS.iter().any(|s| line.starts_with(s)) as usize;
+    }
+    (hits as f32 / total.max(1) as f32 * 5.0).min(1.0)
+}
+
+/// Display name and Markdown fence tag.
+pub fn language(path: &str) -> Option<(&'static str, &'static str)> {
+    let name = file_name(path).to_lowercase();
+    Some(match extension(path).as_str() {
+        "rs" => ("Rust", "rust"),
+        "ts" | "mts" | "cts" => ("TypeScript", "ts"),
+        "tsx" => ("TypeScript", "tsx"),
+        "js" | "mjs" | "cjs" => ("JavaScript", "js"),
+        "jsx" => ("JavaScript", "jsx"),
+        "py" | "pyi" => ("Python", "python"),
+        "go" => ("Go", "go"),
+        "java" => ("Java", "java"),
+        "kt" | "kts" => ("Kotlin", "kotlin"),
+        "php" => ("PHP", "php"),
+        "rb" => ("Ruby", "ruby"),
+        "c" | "h" => ("C", "c"),
+        "cpp" | "cc" | "cxx" | "hpp" | "hh" => ("C++", "cpp"),
+        "cs" => ("C#", "csharp"),
+        "swift" => ("Swift", "swift"),
+        "dart" => ("Dart", "dart"),
+        "scala" => ("Scala", "scala"),
+        "lua" | "luau" => ("Lua", "lua"),
+        "vue" => ("Vue", "vue"),
+        "svelte" => ("Svelte", "svelte"),
+        "astro" => ("Astro", "astro"),
+        "sh" | "bash" | "zsh" => ("Shell", "bash"),
+        "ps1" => ("PowerShell", "powershell"),
+        "sql" => ("SQL", "sql"),
+        "html" | "htm" => ("HTML", "html"),
+        "css" => ("CSS", "css"),
+        "scss" | "sass" => ("SCSS", "scss"),
+        "json" => ("JSON", "json"),
+        "toml" => ("TOML", "toml"),
+        "yaml" | "yml" => ("YAML", "yaml"),
+        "md" | "mdx" => ("Markdown", "markdown"),
+        "xml" => ("XML", "xml"),
+        _ if name == "dockerfile" => ("Docker", "dockerfile"),
+        _ if name == "makefile" => ("Make", "makefile"),
+        _ => return None,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_detection_uses_whole_words() {
+        for path in ["src/latest.ts", "src/inspector.ts", "src/contest.py", "src/special.go"] {
+            assert_ne!(classify_role(path, ""), FileRole::Test, "{path}");
+        }
+        for path in
+            ["a/user.test.ts", "a/user_test.go", "test_user.py", "src/UserTest.java", "tests/x.rs", "conftest.py"]
+        {
+            assert_eq!(classify_role(path, ""), FileRole::Test, "{path}");
         }
     }
-    
-    let raw_density = if total_lines > 0 {
-        (decision_markers as f32) / (total_lines as f32)
-    } else {
-        0.0
-    };
-    // Normalize density to 0.0-1.0 roughly. Assume 20% markers is 1.0
-    let logic_density = (raw_density * 5.0).min(1.0);
-    
-    // Freshness heuristic for Phase 1
-    // Modified within 14 days = 1.0, 90 days = 0.7, otherwise 0.4
-    let mut freshness = 0.7; // default
-    if let Ok(metadata) = fs::metadata(path) {
-        if let Ok(modified) = metadata.modified() {
-            if let Ok(duration) = SystemTime::now().duration_since(modified) {
-                let days = duration.as_secs() / (60 * 60 * 24);
-                if days <= 14 {
-                    freshness = 1.0;
-                } else if days <= 90 {
-                    freshness = 0.7;
-                } else {
-                    freshness = 0.4;
-                }
-            }
-        }
+
+    #[test]
+    fn declaration_files_are_types_and_lock_files_are_generated() {
+        assert_eq!(classify_role("src/api.d.ts", ""), FileRole::Interface);
+        assert_eq!(classify_role("web/package-lock.json", "{}"), FileRole::Generated);
+        assert_eq!(classify_role("web/package.json", "{}"), FileRole::Config);
     }
-    
-    // CPS_v2 Formula
-    (rd_weight * 0.40) + (centrality * 0.30) + (logic_density * 0.20) + (freshness * 0.10)
+
+    #[test]
+    fn widely_used_code_outranks_unused_code() {
+        let used = score("src/db.ts", "", FileRole::CoreLogic, 1.0);
+        let unused = score("src/old.ts", "", FileRole::CoreLogic, 0.0);
+        assert!(used > unused);
+    }
 }

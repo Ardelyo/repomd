@@ -70,10 +70,7 @@ fn source_files_with_non_text_mime_types_are_included() {
         .iter()
         .filter(|(path, content)| {
             let start = content.find("marker_").unwrap();
-            let marker: String = content[start..]
-                .chars()
-                .take_while(|c| c.is_alphanumeric() || *c == '_')
-                .collect();
+            let marker: String = content[start..].chars().take_while(|c| c.is_alphanumeric() || *c == '_').collect();
             let _ = path;
             !md.contains(&marker)
         })
@@ -126,10 +123,7 @@ fn a_repo_inside_a_folder_named_build_is_not_treated_as_generated() {
 fn each_preset_is_smaller_than_the_one_before() {
     let dir = repo(&[("src/user.ts", &long_ts()), ("src/db.ts", "export const db = connect();\n")]);
     let sizes: Vec<usize> = (1..=4).map(|p| run(&dir, p).stats.total_tokens).collect();
-    assert!(
-        sizes.windows(2).all(|w| w[1] < w[0]),
-        "light, medium, aggressive, ultra gave {sizes:?}"
-    );
+    assert!(sizes.windows(2).all(|w| w[1] < w[0]), "light, medium, aggressive, ultra gave {sizes:?}");
 }
 
 #[test]
@@ -148,10 +142,7 @@ fn compressed_presets_keep_signatures_and_drop_bodies() {
 
 #[test]
 fn test_files_follow_the_include_tests_option() {
-    let dir = repo(&[
-        ("src/a.py", "x = 1\n"),
-        ("tests/test_a.py", "def test_marker_in_suite():\n    assert True\n"),
-    ]);
+    let dir = repo(&[("src/a.py", "x = 1\n"), ("tests/test_a.py", "def test_marker_in_suite():\n    assert True\n")]);
     let without = run(&dir, 1).markdown;
     assert!(!without.contains("test_marker_in_suite"));
     assert!(without.contains("test_a.py"), "a left-out file must still be reported");
@@ -186,10 +177,8 @@ fn whole_output_fits_the_token_budget() {
 #[test]
 fn non_ascii_paths_and_data_do_not_crash() {
     let long = format!("nama,kota\n{}", "é日本,Yogyakarta — ☕\n".repeat(200));
-    let dir = repo(&[
-        ("データ/とても長いフォルダ名/とても長いファイル名です.csv", &long),
-        ("src/a.py", "x = 'halo ☕'\n"),
-    ]);
+    let dir =
+        repo(&[("データ/とても長いフォルダ名/とても長いファイル名です.csv", &long), ("src/a.py", "x = 'halo ☕'\n")]);
     for preset in 1..=4 {
         run(&dir, preset);
     }
@@ -200,10 +189,153 @@ fn non_ascii_paths_and_data_do_not_crash() {
 
 #[test]
 fn a_missing_source_is_an_error_that_names_it() {
-    let err = generate_with_stats(Config {
-        source: Some("no/such/folder-xyz".into()),
-        ..Config::default()
-    })
-    .unwrap_err();
+    let err =
+        generate_with_stats(Config { source: Some("no/such/folder-xyz".into()), ..Config::default() }).unwrap_err();
     assert!(err.to_string().contains("no/such/folder-xyz"), "{err}");
+}
+
+// ─── Choosing a preset, focus, and safety ───────────────────────────────────
+
+#[test]
+fn without_a_preset_the_most_detailed_one_that_fits_is_used() {
+    let dir = repo(&[("src/user.ts", &long_ts())]);
+    let pick = |budget| {
+        let mut c = config(&dir, 1);
+        c.preset = None;
+        c.target_tokens = Some(budget);
+        generate_with_stats(c).unwrap().stats
+    };
+    let roomy = pick(100_000);
+    assert_eq!(roomy.preset_name, "light");
+    assert!(roomy.automatic_preset);
+    assert_ne!(pick(1_000).preset_name, "light");
+}
+
+#[test]
+fn a_tight_budget_reports_what_would_be_enough() {
+    let body = long_ts();
+    let files: Vec<(String, String)> = (0..20).map(|i| (format!("src/m{i}.ts"), body.clone())).collect();
+    let refs: Vec<(&str, &str)> = files.iter().map(|(a, b)| (a.as_str(), b.as_str())).collect();
+    let dir = repo(&refs);
+    let mut c = config(&dir, 1);
+    c.target_tokens = Some(3_000);
+    let needed = generate_with_stats(c.clone()).unwrap().stats.tokens_for_full_preset;
+    assert!(needed > 3_000);
+    // Following the advice must really give every file at the chosen preset.
+    c.target_tokens = Some(needed.div_ceil(1000) * 1000);
+    let stats = generate_with_stats(c).unwrap().stats;
+    assert_eq!(stats.files_included, 20);
+    assert!(stats.file_details.iter().all(|f| f.compression_level == 1));
+}
+
+#[test]
+fn focus_keeps_matching_files_whole_and_first() {
+    let login = long_ts().replace("loadUser", "createSession");
+    let dir = repo(&[
+        ("src/auth/session.ts", &login),
+        ("src/billing/invoice.ts", &long_ts().replace("loadUser", "sendInvoice")),
+    ]);
+    let mut c = config(&dir, 2);
+    c.focus = Some("sessions".into());
+    let result = generate_with_stats(c).unwrap();
+    assert_eq!(result.stats.focus_files, ["src/auth/session.ts"]);
+    assert_eq!(result.stats.file_details[0].path, "src/auth/session.ts");
+    let (focused, rest) = result.markdown.split_once("### src/billing/invoice.ts").unwrap();
+    assert!(focused.contains("const step42"));
+    assert!(rest.contains("sendInvoice") && !rest.contains("const step42"));
+}
+
+#[test]
+fn a_focus_that_matches_nothing_is_an_error() {
+    let dir = repo(&[("src/a.py", "x = 1\n")]);
+    let mut c = config(&dir, 1);
+    c.focus = Some("quasar".into());
+    assert!(generate_with_stats(c).unwrap_err().to_string().contains("quasar"));
+}
+
+#[test]
+fn credentials_never_reach_the_output() {
+    let key = format!("ghp_{}", "x9Y8".repeat(9));
+    let code = format!("TOKEN = '{key}'\nname = 'ok'\n");
+    let dir = repo(&[(".env", "PASSWORD=marker_password\n"), (".env.example", "PASSWORD=\n"), ("src/a.py", &code)]);
+    let result = run(&dir, 1);
+    assert!(!result.markdown.contains("marker_password"));
+    assert!(!result.markdown.contains(&key));
+    assert!(result.markdown.contains(".env.example"));
+    assert_eq!(result.stats.secrets_removed, 1);
+}
+
+#[test]
+fn earlier_output_is_not_fed_back() {
+    let dir = repo(&[("src/a.py", "marker_code = 1\n")]);
+    let first = run(&dir, 1).markdown;
+    write(dir.path(), "docs/context.md", first.as_bytes());
+    let second = run(&dir, 1).markdown;
+    assert_eq!(second.matches("marker_code").count(), 1);
+}
+
+#[test]
+fn markdown_files_cannot_break_out_of_their_fence() {
+    let dir = repo(&[("README.md", "# Hi\n\n```bash\nnpm start\n```\n")]);
+    assert!(run(&dir, 1).markdown.contains("````markdown\n# Hi"));
+}
+
+#[test]
+fn hidden_code_names_the_repository_functions_it_calls() {
+    let body = "  const a = 1;\n".repeat(20);
+    let page =
+        format!("import {{ loadUser }} from './user';\nexport function Page() {{\n{body}  return loadUser('1');\n}}\n");
+    let dir = repo(&[("src/page.ts", &page), ("src/user.ts", "export function loadUser(id: string) { return id; }\n")]);
+    let md = run(&dir, 2).markdown;
+    assert!(md.contains("21 lines; calls loadUser"), "{md}");
+    assert!(md.contains("used by 1 file"), "{md}");
+}
+
+/// Every bundled grammar must load, fold a long body, and keep the signature.
+#[test]
+fn every_supported_language_folds_and_outlines() {
+    let fill = |line: &str| line.repeat(30);
+    let cases = [
+        ("a.rs", format!("pub fn target_fn(a: u8) -> u8 {{\n{}    a\n}}\n", fill("    let hidden = 1;\n"))),
+        ("a.py", format!("def target_fn(a):\n    \"\"\"Says hello.\"\"\"\n{}", fill("    hidden = 1\n"))),
+        ("a.js", format!("export const target_fn = (a) => {{\n{}}};\n", fill("  hidden();\n"))),
+        ("a.ts", format!("export function target_fn(a: string): void {{\n{}}}\n", fill("  hidden();\n"))),
+        ("a.tsx", format!("export default function target_fn() {{\n{}  return <div/>;\n}}\n", fill("  hidden();\n"))),
+        ("a.go", format!("package a\n\nfunc target_fn(a int) int {{\n{}\treturn a\n}}\n", fill("\thidden()\n"))),
+        (
+            "A.java",
+            format!("class A {{\n  int target_fn(int a) {{\n{}    return a;\n  }}\n}}\n", fill("    hidden();\n")),
+        ),
+        ("a.php", format!("<?php\nfunction target_fn($a) {{\n{}}}\n", fill("  hidden();\n"))),
+        ("a.rb", format!("def target_fn(a)\n{}end\n", fill("  hidden\n"))),
+        ("a.c", format!("int target_fn(int a) {{\n{}  return a;\n}}\n", fill("  hidden();\n"))),
+        ("a.cpp", format!("int A::target_fn(int a) {{\n{}  return a;\n}}\n", fill("  hidden();\n"))),
+        ("a.kt", format!("fun target_fn(a: Int): Int {{\n{}  return a\n}}\n", fill("  hidden()\n"))),
+        ("a.vue", format!("<script>\nfunction target_fn(a) {{\n{}}}\n</script>\n", fill("  hidden();\n"))),
+    ];
+    let mut wrong = Vec::new();
+    for (path, content) in &cases {
+        let dir = repo(&[(path, content)]);
+        for preset in 2..=4 {
+            let md = run(&dir, preset).markdown;
+            if !md.contains("target_fn") || md.contains("hidden") {
+                wrong.push(format!("{path} at preset {preset}:\n{md}"));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n---\n"));
+}
+
+#[test]
+fn a_script_wrapped_in_one_callback_is_not_reduced_to_nothing() {
+    let js = format!(
+        "document.addEventListener('DOMContentLoaded', () => {{\n  function openMenu() {{\n{}  }}\n  function closeMenu() {{ return 1; }}\n}});\n",
+        "    step();\n".repeat(30)
+    );
+    let dir = repo(&[("app.js", &js)]);
+    for preset in 2..=4 {
+        let md = run(&dir, preset).markdown;
+        assert!(md.contains("openMenu") && md.contains("closeMenu"), "preset {preset}:\n{md}");
+        assert!(!md.contains("step()"), "preset {preset}:\n{md}");
+    }
 }

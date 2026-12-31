@@ -6,9 +6,9 @@ branding:
 
 inputs:
   preset:
-    description: 'Compression preset (light, medium, aggressive, ultra)'
+    description: 'light, medium, aggressive or ultra. Empty picks the most detailed one that fits.'
     required: false
-    default: 'medium'
+    default: ''
   max_tokens:
     description: 'Target token budget'
     required: false
@@ -21,11 +21,13 @@ inputs:
 runs:
   using: 'composite'
   steps:
-    - name: Download repomd CLI
+    - name: Install repomd
       shell: bash
-      run: |
-        curl -fsSL https://repomd.dev/install | sh
-    - name: Generate Context
+      run: cargo install --locked --git https://github.com/Ardelyo/repomd repomd
+    - name: Generate context
       shell: bash
-      run: |
-        repomd --preset ${{ inputs.preset }} --tokens ${{ inputs.max_tokens }} --output ${{ inputs.output }}
+      env:
+        PRESET: ${{ inputs.preset }}
+        MAX_TOKENS: ${{ inputs.max_tokens }}
+        OUTPUT: ${{ inputs.output }}
+      run: repomd . ${PRESET:+--preset "$PRESET"} --tokens "$MAX_TOKENS" --output "$OUTPUT"
