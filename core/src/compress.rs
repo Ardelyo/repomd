@@ -241,12 +241,10 @@ fn docs(path: &str, content: &str, level: u8) -> (String, &'static str) {
             out.push(if underlined { format!("# {line}") } else { line.to_string() });
             paragraph = 0;
             in_paragraph = false;
+        } else if ["[![", "![", "<img"].iter().any(|p| line.trim_start().starts_with(p)) {
+            // Badges and images carry nothing for a model.
         } else if level == 2 {
-            // Badges and inline images carry nothing for a model.
-            let decoration = line.contains("img.shields.io") || line.trim_start().starts_with("<img");
-            if !decoration {
-                out.push(line.to_string());
-            }
+            out.push(line.to_string());
         } else if level == 3 {
             if line.trim().is_empty() {
                 paragraph += in_paragraph as usize;

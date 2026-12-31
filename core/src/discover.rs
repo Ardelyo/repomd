@@ -183,6 +183,10 @@ fn is_test(path: &str) -> bool {
         return true;
     }
     let stem = name.split_once('.').map_or(name, |(s, _)| s);
+    // `workflows/tests.yaml` and `docs/tests.rst` talk about tests, they are not tests.
+    if matches!(extension(path).as_str(), "yml" | "yaml" | "md" | "mdx" | "rst" | "txt" | "toml") {
+        return false;
+    }
     let words = name.split(['.', '_', '-']).map(str::to_lowercase);
     words.into_iter().any(|w| matches!(w.as_str(), "test" | "tests" | "spec" | "conftest"))
         || ["Test", "Tests", "Spec"].iter().any(|s| stem.len() > s.len() && stem.ends_with(s))
@@ -218,7 +222,8 @@ pub fn classify_role(path: &str, content: &str) -> FileRole {
         "" => FileRole::Config,
         _ if name.ends_with(".d.ts") || matches!(stem, "types" | "interfaces" | "typings") => FileRole::Interface,
         _ if matches!(stem, "main" | "__main__" | "app" | "server" | "cli" | "manage" | "wsgi" | "asgi")
-            || (matches!(stem, "index" | "lib" | "layout") && path.split('/').count() <= 4) =>
+            || (matches!(stem, "index" | "lib" | "layout")
+                && matches!(path.rsplit('/').nth(1), None | Some("src" | "app" | "lib"))) =>
         {
             FileRole::EntryPoint
         }
@@ -346,6 +351,15 @@ mod tests {
         {
             assert_eq!(classify_role(path, ""), FileRole::Test, "{path}");
         }
+        assert_eq!(classify_role(".github/workflows/tests.yaml", ""), FileRole::Config);
+        assert_eq!(classify_role("docs/tests.rst", ""), FileRole::Documentation);
+    }
+
+    #[test]
+    fn only_index_files_near_the_top_of_a_package_are_entry_points() {
+        assert_eq!(classify_role("src/index.ts", ""), FileRole::EntryPoint);
+        assert_eq!(classify_role("packages/core/src/index.ts", ""), FileRole::EntryPoint);
+        assert_eq!(classify_role("components/effects/index.ts", ""), FileRole::CoreLogic);
     }
 
     #[test]

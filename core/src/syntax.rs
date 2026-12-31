@@ -10,6 +10,13 @@ use tree_sitter::{Language, Node, Parser, Tree};
 const MAX_DEPTH: usize = 180;
 const MAX_SIGNATURE: usize = 200;
 
+/// Method names of standard libraries. A repository function with such a name cannot be told apart from them.
+const GENERIC_CALLS: &[&str] = &[
+    "append", "apply", "build", "call", "clear", "clone", "close", "contains", "copy", "count", "create", "delete",
+    "filter", "find", "flush", "format", "insert", "join", "next", "open", "parse", "push", "read", "remove",
+    "replace", "reset", "send", "split", "start", "stop", "test", "update", "write",
+];
+
 pub struct FoldOptions<'a> {
     pub max_body_lines: usize,
     pub max_literal_lines: usize,
@@ -311,7 +318,8 @@ impl<'a> Folder<'a> {
                 let full = text(&callee, folder.src);
                 let full = full.split("::<").next().unwrap_or(full);
                 let name = full.rsplit(|c: char| !c.is_alphanumeric() && c != '_').next().unwrap_or("");
-                if folder.opts.known.contains(name) && !out.iter().any(|n| n == name) {
+                if folder.opts.known.contains(name) && !GENERIC_CALLS.contains(&name) && !out.iter().any(|n| n == name)
+                {
                     out.push(name.to_string());
                 }
             }

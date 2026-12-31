@@ -240,6 +240,7 @@ fn focus_keeps_matching_files_whole_and_first() {
     let result = generate_with_stats(c).unwrap();
     assert_eq!(result.stats.focus_files, ["src/auth/session.ts"]);
     assert_eq!(result.stats.file_details[0].path, "src/auth/session.ts");
+    assert!(result.markdown.contains("Files that match the focus are complete"));
     let (focused, rest) = result.markdown.split_once("### src/billing/invoice.ts").unwrap();
     assert!(focused.contains("const step42"));
     assert!(rest.contains("sendInvoice") && !rest.contains("const step42"));
@@ -289,6 +290,30 @@ fn hidden_code_names_the_repository_functions_it_calls() {
     let md = run(&dir, 2).markdown;
     assert!(md.contains("21 lines; calls loadUser"), "{md}");
     assert!(md.contains("used by 1 file"), "{md}");
+}
+
+#[test]
+fn hidden_code_does_not_list_generic_calls() {
+    let body = "    let a = b.clone();\n".repeat(20);
+    let code = format!(
+        "pub fn clone() {{}}\npub fn hash_password() {{}}\npub fn login() {{\n{body}    hash_password();\n}}\n"
+    );
+    let dir = repo(&[("src/auth.rs", &code)]);
+    let md = run(&dir, 2).markdown;
+    assert!(md.contains("calls hash_password }"), "{md}");
+}
+
+#[test]
+fn the_overview_describes_the_project_and_not_its_examples() {
+    let dir = repo(&[
+        ("package.json", r#"{"version": "3.1.4", "dependencies": {"react": "1"}}"#),
+        ("examples/shop/package.json", r#"{"version": "9.9.9", "dependencies": {"left-pad": "1"}}"#),
+        ("examples/shop/LICENSE.txt", "marker_license"),
+        ("src/a.ts", "export const a = 1;\n"),
+    ]);
+    let md = run(&dir, 1).markdown;
+    assert!(md.contains("- Version: 3.1.4\n- Main dependencies: react\n"), "{md}");
+    assert!(!md.contains("marker_license"));
 }
 
 /// Every bundled grammar must load, fold a long body, and keep the signature.

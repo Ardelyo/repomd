@@ -261,7 +261,7 @@ pub fn generate_with_stats(config: Config) -> anyhow::Result<GenerateResult> {
         plan::omit_where(&mut scan, OmitReason::OwnOutput, |f| f.path == out);
     }
     plan::omit_where(&mut scan, OmitReason::License, |f| {
-        let stem = f.path.split('.').next().unwrap_or("").to_uppercase();
+        let stem = discover::file_name(&f.path).split('.').next().unwrap_or("").to_uppercase();
         matches!(stem.as_str(), "LICENSE" | "LICENCE" | "COPYING" | "UNLICENSE") || stem.starts_with("LICENSE-")
     });
     if !config.include_tests {

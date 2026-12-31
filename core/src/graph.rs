@@ -140,8 +140,15 @@ fn resolve(path: &str, content: &str, index: &Index, found: &mut HashSet<usize>)
                 let hit = if dots > 0 {
                     let up = "../".repeat(dots - 1);
                     index.exact(&normalize(dir, &format!("{up}{tail}")))
+                } else if tail.contains('/') {
+                    index.exact(&tail).or_else(|| index.suffix(&tail))
                 } else {
-                    index.exact(&normalize(dir, &tail)).or_else(|| index.suffix(&tail))
+                    // `import json` inside a package means the standard library, not a neighbour called json.py.
+                    let in_package = index.exact.contains_key(&normalize(dir, "__init__.py"));
+                    index
+                        .exact(&tail)
+                        .or_else(|| index.exact(&format!("src/{tail}")))
+                        .or_else(|| (!in_package).then(|| index.exact(&normalize(dir, &tail))).flatten())
                 };
                 found.extend(hit);
                 hit.is_some()
@@ -238,6 +245,20 @@ mod tests {
         assert!(has(&e, "src/app/page.tsx", "src/lib/db.ts"));
         assert!(has(&e, "src/app/page.tsx", "src/components/Nav.tsx"));
         assert_eq!(e.len(), 2, "{e:?}");
+    }
+
+    #[test]
+    fn standard_library_imports_do_not_match_files_with_the_same_name() {
+        let e = edges(&[
+            ("src/app/views.py", "import typing as t\nimport json\nfrom logging import getLogger"),
+            ("src/app/__init__.py", ""),
+            ("src/app/typing.py", ""),
+            ("src/app/json/__init__.py", ""),
+            ("src/app/logging.py", ""),
+            ("tools/run.py", "import helper"),
+            ("tools/helper.py", ""),
+        ]);
+        assert_eq!(e, [("tools/run.py".to_string(), "tools/helper.py".to_string())]);
     }
 
     #[test]

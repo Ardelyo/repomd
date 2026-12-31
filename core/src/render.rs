@@ -68,65 +68,60 @@ impl Overview {
     }
 }
 
-/// Version and dependency names from the manifest closest to the root.
+/// Version and direct dependencies of the project. The manifests nearest to the root describe it;
+/// deeper ones belong to examples or parts of it.
 fn manifest(files: &[&ScoredFile]) -> (Option<String>, Vec<String>) {
-    let mut found: Vec<&&ScoredFile> = files
+    let mut found: Vec<(usize, &str, Option<String>, Vec<String>)> = files
         .iter()
-        .filter(|f| {
-            matches!(
-                file_name(&f.path),
-                "package.json" | "Cargo.toml" | "pyproject.toml" | "requirements.txt" | "go.mod" | "composer.json"
-            )
+        .filter_map(|f| {
+            let (version, dependencies) = read_manifest(file_name(&f.path), &f.content)?;
+            Some((f.path.matches('/').count(), f.path.as_str(), version, dependencies))
         })
         .collect();
-    found.sort_by_key(|f| (f.path.matches('/').count(), f.path.clone()));
+    found.sort();
 
-    let mut version = None;
+    let version = found.iter().filter(|m| m.0 == 0).find_map(|m| m.2.clone());
+    let depth = found.iter().find(|m| !m.3.is_empty()).map(|m| m.0);
     let mut dependencies: Vec<String> = Vec::new();
-    let mut add = |name: &str| {
-        let name = name.trim().to_string();
+    for name in found.into_iter().filter(|m| Some(m.0) == depth).flat_map(|m| m.3) {
         if !name.is_empty() && !name.starts_with("@types/") && !dependencies.contains(&name) {
             dependencies.push(name);
-        }
-    };
-    let bare =
-        |s: &str| s.split(|c: char| !(c.is_alphanumeric() || "-_.".contains(c))).next().unwrap_or("").to_string();
-    for file in found.iter().take(4) {
-        match file_name(&file.path) {
-            "package.json" | "composer.json" => {
-                let Ok(json) = serde_json::from_str::<serde_json::Value>(&file.content) else { continue };
-                version = version.or_else(|| json["version"].as_str().map(String::from));
-                for key in ["dependencies", "require"] {
-                    json[key].as_object().into_iter().flat_map(|m| m.keys()).for_each(|k| add(k));
-                }
-            }
-            "Cargo.toml" | "pyproject.toml" => {
-                let Ok(value) = file.content.parse::<toml::Table>() else { continue };
-                for package in ["package", "project"] {
-                    let v = value.get(package).and_then(|p| p.get("version")).and_then(|v| v.as_str());
-                    version = version.or_else(|| v.map(String::from));
-                }
-                value
-                    .get("dependencies")
-                    .and_then(|d| d.as_table())
-                    .into_iter()
-                    .flat_map(|t| t.keys())
-                    .for_each(|k| add(k));
-                let listed = value.get("project").and_then(|p| p.get("dependencies")).and_then(|d| d.as_array());
-                listed.into_iter().flatten().filter_map(|d| d.as_str()).for_each(|d| add(&bare(d)));
-            }
-            "requirements.txt" => {
-                file.content.lines().filter(|l| !l.starts_with(['#', '-'])).for_each(|l| add(&bare(l)));
-            }
-            _ => {
-                let direct =
-                    file.content.lines().map(str::trim).filter(|l| l.contains(" v") && !l.contains("// indirect"));
-                direct.for_each(|l| add(l.trim_start_matches("require ").split(' ').next().unwrap_or("")));
-            }
         }
     }
     dependencies.truncate(15);
     (version, dependencies)
+}
+
+fn read_manifest(name: &str, content: &str) -> Option<(Option<String>, Vec<String>)> {
+    // "flask>=3.0; python_version > '3.8'" names flask.
+    let bare = |s: &str| {
+        let s = s.trim();
+        s[..s.find(|c: char| !(c.is_alphanumeric() || "-_.".contains(c))).unwrap_or(s.len())].to_string()
+    };
+    Some(match name {
+        "package.json" | "composer.json" => {
+            let json: serde_json::Value = serde_json::from_str(content).ok()?;
+            let names = ["dependencies", "require"].iter().filter_map(|k| json[*k].as_object());
+            (json["version"].as_str().map(String::from), names.flat_map(|m| m.keys().cloned()).collect())
+        }
+        "Cargo.toml" | "pyproject.toml" => {
+            let toml: toml::Table = content.parse().ok()?;
+            let package = toml.get("package").or_else(|| toml.get("project"));
+            let version = package.and_then(|p| p.get("version")).and_then(|v| v.as_str()).map(String::from);
+            let table = toml.get("dependencies").and_then(|d| d.as_table());
+            let listed = package.and_then(|p| p.get("dependencies")).and_then(|d| d.as_array());
+            let mut names: Vec<String> = table.into_iter().flat_map(|t| t.keys().cloned()).collect();
+            names.extend(listed.into_iter().flatten().filter_map(|d| d.as_str()).map(bare));
+            (version, names)
+        }
+        "requirements.txt" => (None, content.lines().filter(|l| !l.starts_with(['#', '-'])).map(bare).collect()),
+        "go.mod" => {
+            let direct = content.lines().map(str::trim).filter(|l| l.contains(" v") && !l.contains("// indirect"));
+            let names = direct.filter_map(|l| l.trim_start_matches("require ").split(' ').next());
+            (None, names.map(String::from).collect())
+        }
+        _ => return None,
+    })
 }
 
 fn rounded(n: usize) -> String {
@@ -182,20 +177,20 @@ pub fn document(
 fn head(o: &Overview, blocks: &[Block], omitted: &[Omission], source: usize, body: usize, names: usize) -> String {
     let mut out = format!("{MARKER}\n# {}\n\n", o.project);
     out.push_str(&format!(
-        "This is the {} repository in one file, made by repomd. Preset {}: {}.\n",
+        "This is the {} repository in one file, made by repomd. {}.\n",
         o.project,
-        o.preset.name(),
-        o.preset.describe()
+        if o.focus.is_some() {
+            "Files that match the focus are complete, the others are reduced to signatures or less".to_string()
+        } else {
+            format!("Preset {}: {}", o.preset.name(), o.preset.describe())
+        }
     ));
     if blocks.iter().any(|b| b.detail != "full") {
         out.push_str("`… 42 lines` marks code that was left out; `calls x` names functions of this repository used there. Ask for the original file when you need the hidden part.\n");
     }
     if let Some(focus) = &o.focus {
         let full: Vec<&str> = blocks.iter().filter(|b| b.file.focused).map(|b| b.file.path.as_str()).collect();
-        out.push_str(&format!(
-            "Focus \"{focus}\": {} come first, everything else is shortened context.\n",
-            full.join(", ")
-        ));
+        out.push_str(&format!("Focus \"{focus}\": {} come first.\n", full.join(", ")));
     }
 
     out.push_str("\n## Overview\n\n");
