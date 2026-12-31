@@ -318,7 +318,7 @@ fn source_code_is_not_pushed_out_by_documentation() {
     let page = format!("# Guide\n\n{}", "A paragraph that explains one part of the project.\n\n".repeat(30));
     let mut files =
         vec![("src/app.py".to_string(), app), ("src/run.py".to_string(), "from app import handler_1\n".to_string())];
-    files.extend((0..150).map(|i| (format!("docs/page{i}.md"), page.clone())));
+    files.extend((0..400).map(|i| (format!("docs/page{i}.md"), page.clone())));
     let refs: Vec<(&str, &str)> = files.iter().map(|(a, b)| (a.as_str(), b.as_str())).collect();
     let dir = repo(&refs);
     let mut c = config(&dir, 1);
