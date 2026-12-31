@@ -22,7 +22,7 @@ pub struct Scan {
 /// `.ts` is a video type to MIME tables, and `.go` or `.vue` are unknown to them.
 pub fn decode_text(bytes: &[u8]) -> Option<String> {
     let utf16 = |rest: &[u8], unit: fn([u8; 2]) -> u16| {
-        let units: Vec<u16> = rest.chunks_exact(2).map(|c| unit([c[0], c[1]])).collect();
+        let units: Vec<u16> = rest.as_chunks::<2>().0.iter().map(|c| unit(*c)).collect();
         String::from_utf16(&units).ok()
     };
     match bytes {
@@ -55,7 +55,7 @@ fn read(full: &Path, path: &str) -> Result<ScoredFile, OmitReason> {
     if is_generated_path(path) {
         return Err(OmitReason::Generated);
     }
-    if std::fs::metadata(full).map_or(false, |m| m.len() > MAX_FILE_BYTES) {
+    if std::fs::metadata(full).is_ok_and(|m| m.len() > MAX_FILE_BYTES) {
         return Err(OmitReason::TooLarge);
     }
     let bytes = std::fs::read(full).map_err(|_| OmitReason::Unreadable)?;

@@ -42,9 +42,20 @@ jobs:
       - run: cargo build --release -p repomd
       - run: pip install tiktoken==0.14.0
       - run: python benchmarks/run.py target/release/repomd
+      - name: Sample outputs
+        run: |
+          mkdir samples
+          for preset in medium aggressive ultra; do
+            target/release/repomd . -p $preset -o samples/self-$preset.md
+          done
+          target/release/repomd Ardelyo/ourcreativity -v -o samples/ourcreativity.md
+          target/release/repomd pallets/flask -t 20k -v -o samples/flask-20k.md
+          target/release/repomd pallets/flask --focus "session cookies" -v -o samples/flask-focus.md
+          target/release/repomd inspect pallets/flask
       - uses: actions/upload-artifact@v4
         with:
           name: benchmark
           path: |
             benchmarks/results.json
             benchmarks/RESULTS.md
+            samples

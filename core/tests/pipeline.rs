@@ -296,29 +296,32 @@ fn hidden_code_names_the_repository_functions_it_calls() {
 fn every_supported_language_folds_and_outlines() {
     let fill = |line: &str| line.repeat(30);
     let cases = [
-        ("a.rs", format!("pub fn target_fn(a: u8) -> u8 {{\n{}    a\n}}\n", fill("    let hidden = 1;\n"))),
-        ("a.py", format!("def target_fn(a):\n    \"\"\"Says hello.\"\"\"\n{}", fill("    hidden = 1\n"))),
-        ("a.js", format!("export const target_fn = (a) => {{\n{}}};\n", fill("  hidden();\n"))),
-        ("a.ts", format!("export function target_fn(a: string): void {{\n{}}}\n", fill("  hidden();\n"))),
-        ("a.tsx", format!("export default function target_fn() {{\n{}  return <div/>;\n}}\n", fill("  hidden();\n"))),
-        ("a.go", format!("package a\n\nfunc target_fn(a int) int {{\n{}\treturn a\n}}\n", fill("\thidden()\n"))),
+        ("a.rs", format!("pub fn target_fn(a: u8) -> u8 {{\n{}    a\n}}\n", fill("    let body_line = 1;\n"))),
+        ("a.py", format!("def target_fn(a):\n    \"\"\"Says hello.\"\"\"\n{}", fill("    body_line = 1\n"))),
+        ("a.js", format!("export const target_fn = (a) => {{\n{}}};\n", fill("  body_line();\n"))),
+        ("a.ts", format!("export function target_fn(a: string): void {{\n{}}}\n", fill("  body_line();\n"))),
+        (
+            "a.tsx",
+            format!("export default function target_fn() {{\n{}  return <div/>;\n}}\n", fill("  body_line();\n")),
+        ),
+        ("a.go", format!("package a\n\nfunc target_fn(a int) int {{\n{}\treturn a\n}}\n", fill("\tbody_line()\n"))),
         (
             "A.java",
-            format!("class A {{\n  int target_fn(int a) {{\n{}    return a;\n  }}\n}}\n", fill("    hidden();\n")),
+            format!("class A {{\n  int target_fn(int a) {{\n{}    return a;\n  }}\n}}\n", fill("    body_line();\n")),
         ),
-        ("a.php", format!("<?php\nfunction target_fn($a) {{\n{}}}\n", fill("  hidden();\n"))),
-        ("a.rb", format!("def target_fn(a)\n{}end\n", fill("  hidden\n"))),
-        ("a.c", format!("int target_fn(int a) {{\n{}  return a;\n}}\n", fill("  hidden();\n"))),
-        ("a.cpp", format!("int A::target_fn(int a) {{\n{}  return a;\n}}\n", fill("  hidden();\n"))),
-        ("a.kt", format!("fun target_fn(a: Int): Int {{\n{}  return a\n}}\n", fill("  hidden()\n"))),
-        ("a.vue", format!("<script>\nfunction target_fn(a) {{\n{}}}\n</script>\n", fill("  hidden();\n"))),
+        ("a.php", format!("<?php\nfunction target_fn($a) {{\n{}}}\n", fill("  body_line();\n"))),
+        ("a.rb", format!("def target_fn(a)\n{}end\n", fill("  body_line\n"))),
+        ("a.c", format!("int target_fn(int a) {{\n{}  return a;\n}}\n", fill("  body_line();\n"))),
+        ("a.cpp", format!("int A::target_fn(int a) {{\n{}  return a;\n}}\n", fill("  body_line();\n"))),
+        ("a.kt", format!("fun target_fn(a: Int): Int {{\n{}  return a\n}}\n", fill("  body_line()\n"))),
+        ("a.vue", format!("<script>\nfunction target_fn(a) {{\n{}}}\n</script>\n", fill("  body_line();\n"))),
     ];
     let mut wrong = Vec::new();
     for (path, content) in &cases {
         let dir = repo(&[(path, content)]);
         for preset in 2..=4 {
             let md = run(&dir, preset).markdown;
-            if !md.contains("target_fn") || md.contains("hidden") {
+            if !md.contains("target_fn") || md.contains("body_line") {
                 wrong.push(format!("{path} at preset {preset}:\n{md}"));
             }
         }
