@@ -188,10 +188,10 @@ Repositori · Repository
 
 | Preset | Lebih kecil (median) | Yang Dipertahankan · What Is Kept |
 |:---|:---:|:---|
-| `light` | @LIGHT@ | Semua kode, hanya baris kosong berlebih yang dihapus |
-| `medium` | @MEDIUM@ | Fungsi pendek utuh, isi fungsi panjang dilipat |
-| `aggressive` | @AGGRESSIVE@ | Signature, tipe, dan komentar dokumentasi |
-| `ultra` | @ULTRA@ | Kerangka: satu baris per simbol, dengan nomor baris |
+| `light` | 1,0× | Semua kode utuh, hanya file data besar yang dipendekkan |
+| `medium` | 1,4× | Fungsi pendek utuh, isi fungsi panjang dilipat |
+| `aggressive` | 2,7× | Signature, tipe, dan komentar dokumentasi |
+| `ultra` | 8,2× | Kerangka: satu baris per simbol, dengan nomor baris |
 
 ---
 

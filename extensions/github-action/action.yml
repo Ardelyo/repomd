@@ -23,7 +23,8 @@ runs:
   steps:
     - name: Install repomd
       shell: bash
-      run: cargo install --locked --git https://github.com/Ardelyo/repomd repomd
+      # Builds the version of repomd that belongs to the ref in `uses:`.
+      run: cargo install --locked --path "$GITHUB_ACTION_PATH/../../cli"
     - name: Generate context
       shell: bash
       env:

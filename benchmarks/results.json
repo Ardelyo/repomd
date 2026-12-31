@@ -1,0 +1,301 @@
+{
+  "version": "repomd 1.7.0",
+  "rows": [
+    {
+      "repo": "Ardelyo/fakewriter",
+      "ref": "4b0ea9b1b3e3907564057137b69a5ea72812a056",
+      "language": "Python",
+      "presets": {
+        "light": {
+          "tokens": 35783,
+          "ratio": 0.98,
+          "names_kept": 1.0
+        },
+        "medium": {
+          "tokens": 25276,
+          "ratio": 1.39,
+          "names_kept": 1.0
+        },
+        "aggressive": {
+          "tokens": 13213,
+          "ratio": 2.66,
+          "names_kept": 1.0
+        },
+        "ultra": {
+          "tokens": 4071,
+          "ratio": 8.62,
+          "names_kept": 0.982
+        }
+      },
+      "files": 23,
+      "raw_tokens": 35094,
+      "names": 171,
+      "budget": {
+        "limit": 50000,
+        "tokens": 35783,
+        "complete": 23,
+        "files": 23,
+        "seconds": 0.1
+      }
+    },
+    {
+      "repo": "Ardelyo/ourcreativity",
+      "ref": "c509ec898552bccba4325d27c9700339218cdede",
+      "language": "TypeScript",
+      "presets": {
+        "light": {
+          "tokens": 413792,
+          "ratio": 1.92,
+          "names_kept": 1.0
+        },
+        "medium": {
+          "tokens": 182251,
+          "ratio": 4.36,
+          "names_kept": 0.968
+        },
+        "aggressive": {
+          "tokens": 113773,
+          "ratio": 6.99,
+          "names_kept": 0.96
+        },
+        "ultra": {
+          "tokens": 36474,
+          "ratio": 21.8,
+          "names_kept": 0.929
+        }
+      },
+      "files": 218,
+      "raw_tokens": 795168,
+      "names": 126,
+      "budget": {
+        "limit": 50000,
+        "tokens": 44572,
+        "complete": 18,
+        "files": 218,
+        "seconds": 1.23
+      }
+    },
+    {
+      "repo": "pallets/flask",
+      "ref": "3.0.3",
+      "language": "Python",
+      "presets": {
+        "light": {
+          "tokens": 214597,
+          "ratio": 0.98,
+          "names_kept": 1.0
+        },
+        "medium": {
+          "tokens": 179365,
+          "ratio": 1.17,
+          "names_kept": 0.991
+        },
+        "aggressive": {
+          "tokens": 63119,
+          "ratio": 3.33,
+          "names_kept": 0.947
+        },
+        "ultra": {
+          "tokens": 21474,
+          "ratio": 9.79,
+          "names_kept": 0.917
+        }
+      },
+      "files": 166,
+      "raw_tokens": 210245,
+      "names": 338,
+      "budget": {
+        "limit": 50000,
+        "tokens": 44110,
+        "complete": 22,
+        "files": 166,
+        "seconds": 0.6
+      }
+    },
+    {
+      "repo": "expressjs/express",
+      "ref": "4.19.2",
+      "language": "JavaScript",
+      "presets": {
+        "light": {
+          "tokens": 94109,
+          "ratio": 0.97,
+          "names_kept": 1.0
+        },
+        "medium": {
+          "tokens": 81201,
+          "ratio": 1.12,
+          "names_kept": 0.882
+        },
+        "aggressive": {
+          "tokens": 56761,
+          "ratio": 1.6,
+          "names_kept": 0.882
+        },
+        "ultra": {
+          "tokens": 14777,
+          "ratio": 6.15,
+          "names_kept": 0.824
+        }
+      },
+      "files": 113,
+      "raw_tokens": 90909,
+      "names": 51,
+      "budget": {
+        "limit": 50000,
+        "tokens": 43962,
+        "complete": 58,
+        "files": 113,
+        "seconds": 0.31
+      }
+    },
+    {
+      "repo": "colinhacks/zod",
+      "ref": "v3.23.8",
+      "language": "TypeScript",
+      "presets": {
+        "light": {
+          "tokens": 192550,
+          "ratio": 0.99,
+          "names_kept": 1.0
+        },
+        "medium": {
+          "tokens": 155353,
+          "ratio": 1.22,
+          "names_kept": 0.987
+        },
+        "aggressive": {
+          "tokens": 114872,
+          "ratio": 1.65,
+          "names_kept": 0.987
+        },
+        "ultra": {
+          "tokens": 35648,
+          "ratio": 5.33,
+          "names_kept": 0.954
+        }
+      },
+      "files": 86,
+      "raw_tokens": 189917,
+      "names": 239,
+      "budget": {
+        "limit": 50000,
+        "tokens": 43744,
+        "complete": 23,
+        "files": 86,
+        "seconds": 0.65
+      }
+    },
+    {
+      "repo": "gin-gonic/gin",
+      "ref": "v1.10.0",
+      "language": "Go",
+      "presets": {
+        "light": {
+          "tokens": 104816,
+          "ratio": 0.98,
+          "names_kept": 1.0
+        },
+        "medium": {
+          "tokens": 65126,
+          "ratio": 1.58,
+          "names_kept": 1.0
+        },
+        "aggressive": {
+          "tokens": 48051,
+          "ratio": 2.14,
+          "names_kept": 1.0
+        },
+        "ultra": {
+          "tokens": 13157,
+          "ratio": 7.81,
+          "names_kept": 1.0
+        }
+      },
+      "files": 73,
+      "raw_tokens": 102731,
+      "names": 375,
+      "budget": {
+        "limit": 50000,
+        "tokens": 43577,
+        "complete": 35,
+        "files": 73,
+        "seconds": 0.33
+      }
+    },
+    {
+      "repo": "BurntSushi/ripgrep",
+      "ref": "14.1.1",
+      "language": "Rust",
+      "presets": {
+        "light": {
+          "tokens": 499546,
+          "ratio": 1.42,
+          "names_kept": 1.0
+        },
+        "medium": {
+          "tokens": 326151,
+          "ratio": 2.17,
+          "names_kept": 1.0
+        },
+        "aggressive": {
+          "tokens": 207138,
+          "ratio": 3.42,
+          "names_kept": 0.999
+        },
+        "ultra": {
+          "tokens": 61911,
+          "ratio": 11.45,
+          "names_kept": 0.873
+        }
+      },
+      "files": 162,
+      "raw_tokens": 708958,
+      "names": 1193,
+      "budget": {
+        "limit": 50000,
+        "tokens": 44272,
+        "complete": 7,
+        "files": 102,
+        "seconds": 1.45
+      }
+    },
+    {
+      "repo": "google/gson",
+      "ref": "gson-parent-2.11.0",
+      "language": "Java",
+      "presets": {
+        "light": {
+          "tokens": 216866,
+          "ratio": 1.06,
+          "names_kept": 1.0
+        },
+        "medium": {
+          "tokens": 158067,
+          "ratio": 1.45,
+          "names_kept": 1.0
+        },
+        "aggressive": {
+          "tokens": 81663,
+          "ratio": 2.8,
+          "names_kept": 1.0
+        },
+        "ultra": {
+          "tokens": 31379,
+          "ratio": 7.3,
+          "names_kept": 1.0
+        }
+      },
+      "files": 165,
+      "raw_tokens": 228961,
+      "names": 163,
+      "budget": {
+        "limit": 50000,
+        "tokens": 44545,
+        "complete": 11,
+        "files": 165,
+        "seconds": 0.72
+      }
+    }
+  ]
+}

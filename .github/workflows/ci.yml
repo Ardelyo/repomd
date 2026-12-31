@@ -51,6 +51,7 @@ jobs:
           target/release/repomd Ardelyo/ourcreativity -v -o samples/ourcreativity.md
           target/release/repomd pallets/flask -t 20k -v -o samples/flask-20k.md
           target/release/repomd pallets/flask --focus "session cookies" -v -o samples/flask-focus.md
+          target/release/repomd . -t 20k -o samples/self-20k.md
           target/release/repomd inspect pallets/flask
       - uses: actions/upload-artifact@v4
         with:
@@ -59,3 +60,29 @@ jobs:
             benchmarks/results.json
             benchmarks/RESULTS.md
             samples
+
+  api-image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f api/Dockerfile -t repomd-api .
+      - name: Call the API in the container
+        run: |
+          docker run -d --name api -p 8080:8080 repomd-api
+          curl -sf --retry 10 --retry-all-errors --retry-delay 1 localhost:8080/health
+          curl -sf localhost:8080/generate -H 'content-type: application/json' \
+            -d '{"source":"https://github.com/pallets/flask","preset":"ultra","max_tokens":20000}' > out.json
+          jq -e '.stats.output_tokens > 5000 and .stats.output_tokens <= 20000 and (.output | contains("src/flask/app.py"))' out.json
+          code=$(curl -s -o /dev/null -w '%{http_code}' localhost:8080/generate -H 'content-type: application/json' -d '{"source":"/etc"}')
+          test "$code" -ge 400
+
+  action:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./extensions/github-action
+        with:
+          preset: ultra
+          max_tokens: '20000'
+          output: context.md
+      - run: grep -q '### core/src/plan.rs' context.md
