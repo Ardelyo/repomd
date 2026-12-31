@@ -342,3 +342,54 @@ fn a_script_wrapped_in_one_callback_is_not_reduced_to_nothing() {
         assert!(!md.contains("step()"), "preset {preset}:\n{md}");
     }
 }
+
+// ─── Found by running the benchmark on real repositories ────────────────────
+
+#[test]
+fn a_stronger_preset_is_never_larger_for_any_kind_of_file() {
+    let rst = "Title\n=====\n\nFirst paragraph.\n\nSecond paragraph, more words here.\n\nSection\n-------\n\nText of the section.\n\nMore text in it.\n".repeat(8);
+    let prose = "Only plain prose without a single heading.\n\n".repeat(30);
+    let express = (0..20)
+        .map(|i| format!("app.method{i} = function method{i}(req, res) {{\n{}}};\n\n", "  step();\n".repeat(15)))
+        .collect::<String>();
+    let css = ":root { --a: 1px; }\n.x { color: red; }\n".repeat(40);
+    let yaml = "# comment\nkey: value\n".repeat(60);
+    let json = format!("[{}]", vec!["{\"id\": 1, \"name\": \"a\"}"; 400].join(","));
+    for (path, content) in [
+        ("docs/a.rst", &rst),
+        ("docs/b.txt", &prose),
+        ("lib/application.js", &express),
+        ("a.css", &css),
+        ("a.yml", &yaml),
+        ("a.json", &json),
+        ("src/a.ts", &long_ts()),
+    ] {
+        let dir = repo(&[(path, content)]);
+        let sizes: Vec<usize> = (1..=4).map(|p| run(&dir, p).stats.file_details[0].tokens).collect();
+        assert!(sizes.windows(2).all(|w| w[1] <= w[0]), "{path}: {sizes:?}");
+        assert!(sizes[3] < sizes[0], "{path}: ultra saves nothing, {sizes:?}");
+    }
+}
+
+#[test]
+fn functions_assigned_to_properties_appear_in_the_outline() {
+    let js = format!("app.listen = function listen(port) {{\n{}}};\n", "  step();\n".repeat(15));
+    let dir = repo(&[("lib/application.js", &js)]);
+    assert!(run(&dir, 4).markdown.contains("1: app.listen = function listen(port)"));
+}
+
+#[test]
+fn a_few_huge_files_do_not_crowd_out_the_small_ones() {
+    let huge: String =
+        (0..400).map(|i| format!("export function flag_number_{i}(a: string) {{ return a; }}\n")).collect();
+    let mut files: Vec<(String, String)> = (0..6).map(|i| (format!("src/huge{i}.ts"), huge.clone())).collect();
+    files
+        .extend((0..40).map(|i| (format!("src/part{i}.ts"), format!("export function part{i}() {{ return {i}; }}\n"))));
+    let refs: Vec<(&str, &str)> = files.iter().map(|(a, b)| (a.as_str(), b.as_str())).collect();
+    let dir = repo(&refs);
+    let mut c = config(&dir, 2);
+    c.target_tokens = Some(8_000);
+    let stats = generate_with_stats(c).unwrap().stats;
+    let small = stats.file_details.iter().filter(|f| f.path.contains("part")).count();
+    assert_eq!(small, 40);
+}

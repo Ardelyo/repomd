@@ -59,7 +59,7 @@ impl Preset {
 
     pub fn describe(self) -> &'static str {
         match self {
-            Preset::Light => "all code, only extra blank lines removed",
+            Preset::Light => "all code in full, only large data files shortened",
             Preset::Medium => "short functions in full, long bodies folded",
             Preset::Aggressive => "signatures, types and doc comments",
             Preset::Ultra => "outline: one line per symbol, with line numbers",

@@ -105,7 +105,7 @@ struct InspectArgs {
 
 #[derive(Clone, Copy, ValueEnum)]
 enum PresetArg {
-    /// All code, only extra blank lines removed
+    /// All code in full, only large data files shortened
     Light,
     /// Short functions in full, long bodies folded
     Medium,
@@ -150,7 +150,7 @@ fn grouped(n: usize) -> String {
     let digits = n.to_string();
     let mut out = String::new();
     for (i, c) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i) % 3 == 0 {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
             out.push(',');
         }
         out.push(c);
@@ -200,7 +200,7 @@ fn print_summary(stats: &GenerationStats, destination: &str) {
             None => details.push((label, 1)),
         }
     }
-    details.sort_by(|a, b| b.1.cmp(&a.1));
+    details.sort_by_key(|d| std::cmp::Reverse(d.1));
     let details: Vec<String> = details.iter().map(|(d, n)| format!("{n} {d}")).collect();
     eprintln!("  Files    {} shown: {}", grouped(stats.files_included), details.join(", "));
 

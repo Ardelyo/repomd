@@ -237,17 +237,19 @@ fn pack(items: &mut [Item], room: usize) {
     items.iter_mut().for_each(|i| i.chosen = None);
 
     // Breadth first, but leave room so the most important files can be more than an outline.
-    let add_smallest = |items: &mut [Item], used: &mut usize, limit: usize| {
+    // A file with a huge outline waits until the others had their turn.
+    let add_smallest = |items: &mut [Item], used: &mut usize, limit: usize, largest: usize| {
         for item in items.iter_mut().filter(|i| i.chosen.is_none()) {
             let smallest = item.variants.len() - 1;
             let cost = item.variants[smallest].tokens;
-            if *used + cost <= limit {
+            if *used + cost <= limit && (cost <= largest || item.file.focused) {
                 item.chosen = Some(smallest);
                 *used += cost;
             }
         }
     };
-    add_smallest(items, &mut used, room * 6 / 10);
+    add_smallest(items, &mut used, room * 6 / 10, room / 40);
+    add_smallest(items, &mut used, room * 7 / 10, room / 10);
 
     // One huge file must not push out many useful ones, unless it is what the user asked about.
     let share = room / 4;
@@ -264,7 +266,7 @@ fn pack(items: &mut [Item], room: usize) {
             item.chosen = Some(better);
         }
     }
-    add_smallest(items, &mut used, room);
+    add_smallest(items, &mut used, room, room);
 }
 
 fn blocks(items: &[Item]) -> Vec<Block<'_>> {

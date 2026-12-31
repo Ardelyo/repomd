@@ -509,11 +509,11 @@ struct Outline<'a> {
 
 /// One line per function, type and route: `12: export async function loadUser(id: string)`.
 /// `first_line` is the line number of the start of `content` in its file.
-pub fn outline(content: &str, ext: &str, first_line: usize) -> Option<String> {
+pub fn outline(content: &str, ext: &str, first_line: usize) -> Option<Vec<String>> {
     let tree = parse(content, ext)?;
     let mut o = Outline { src: content, first_line, out: Vec::new() };
     o.visit(&tree.root_node(), 0, 0);
-    (!o.out.is_empty()).then(|| o.out.join("\n"))
+    (!o.out.is_empty()).then_some(o.out)
 }
 
 impl Outline<'_> {
@@ -577,6 +577,14 @@ impl Outline<'_> {
                 }
                 return;
             }
+            // `app.listen = function () {…}` and `{ onClick: () => … }`
+            "assignment_expression" | "pair" => {
+                let value = node.child_by_field_name("right").or_else(|| node.child_by_field_name("value"));
+                if let Some(function) = value.and_then(|v| first_function(&v, 0)) {
+                    let end = function.child_by_field_name("body").map_or(function.end_byte(), |b| b.start_byte());
+                    return self.emit(node, end, indent, "");
+                }
+            }
             "call_expression" => {
                 if let Some(function) = function_argument(node) {
                     if is_file_wrapper(&function, self.src) && !is_suite_call(node, self.src) {
@@ -629,6 +637,15 @@ pub fn definitions(content: &str, ext: &str) -> Vec<String> {
     fn walk(node: &Node, src: &str, out: &mut Vec<String>, depth: usize) {
         if depth > MAX_DEPTH {
             return;
+        }
+        if node.kind() == "assignment_expression" {
+            // `app.listen = function () {…}` defines `listen`.
+            let function = node.child_by_field_name("right").is_some_and(|r| is_function(&r));
+            let left = node.child_by_field_name("left").map_or("", |l| text(&l, src));
+            let name = left.rsplit('.').next().unwrap_or("");
+            if function && !name.is_empty() && name.chars().all(|c| c.is_alphanumeric() || c == '_') {
+                out.push(name.to_string());
+            }
         }
         let defines = is_function(node)
             || is_type(node)

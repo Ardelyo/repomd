@@ -76,12 +76,20 @@ def run(binary, source, output, *options):
     return json.loads(done.stdout), output.read_text(encoding="utf-8"), time.perf_counter() - started
 
 
+def original(source, path):
+    """The text a file contributes. Rust test modules inside a file count as tests, which repomd leaves out."""
+    text = (source / path).read_text(encoding="utf-8", errors="replace")
+    if path.endswith(".rs"):
+        text = re.split(r"(?m)^#\[cfg\(test\)\]\nmod \w+ \{", text.replace("\r\n", "\n"))[0]
+    return text
+
+
 def names_kept(source, stats, text):
     """Share of the function and type names in the shown code files that can still be found in the output."""
     names = set()
     for file in stats["file_details"]:
         if Path(file["path"]).suffix in CODE:
-            names.update(DEFINITION.findall((source / file["path"]).read_text(encoding="utf-8", errors="replace")))
+            names.update(DEFINITION.findall(original(source, file["path"])))
     words = set(re.findall(r"\w+", text))
     return len(names & words) / max(1, len(names)), len(names)
 
@@ -94,9 +102,7 @@ def measure(binary, repo, ref, language, folder):
         paths = [f["path"] for f in stats["file_details"]]
         if preset == "light":
             row["files"] = len(paths)
-            row["raw_tokens"] = sum(
-                tokens((source / p).read_text(encoding="utf-8", errors="replace")) for p in paths
-            )
+            row["raw_tokens"] = sum(tokens(original(source, p)) for p in paths)
             shown = paths
         assert sorted(paths) == sorted(shown), f"{repo}: presets must cover the same files"
         counted = tokens(text)
@@ -180,7 +186,7 @@ def report(rows, version):
         "",
         "- Every repository is fetched at the version in the table and processed by the release binary.",
         "- Tokens are counted with `tiktoken` (`cl100k_base`) in the file repomd wrote. The script stops if that differs from the number repomd reports.",
-        "- \"Original tokens\" counts only the files that appear in the output. Tests, lock files, binaries and vendored code are left out on both sides, so leaving them out does not improve the ratio.",
+        "- \"Original tokens\" counts only the files that appear in the output. Tests (including Rust test modules inside a file), lock files, binaries and vendored code are left out on both sides, so leaving them out does not improve the ratio.",
         "- Names are collected with a separate regular expression, not with repomd's own parser.",
         f"- Time is the median of {TIMED_RUNS} full runs, including process start.",
         "- Other models use other tokenizers, so their absolute counts differ.",

@@ -28,9 +28,8 @@ pub struct Context<'a> {
 
 pub fn compress(path: &str, content: &str, role: FileRole, level: u8, cx: &Context) -> Compressed {
     let ext = extension(path);
-    let full = tidy(content);
     if level <= 1 && role != FileRole::DataFile {
-        return Compressed { text: full, detail: "full" };
+        return Compressed { text: tidy(content), detail: "full" };
     }
     let (text, detail) = match role {
         FileRole::Documentation => docs(path, content, level),
@@ -40,9 +39,14 @@ pub fn compress(path: &str, content: &str, role: FileRole, level: u8, cx: &Conte
         _ => code(content, &ext, level, cx),
     };
     let text = tidy(&text);
-    // Never hand back something longer than the original, and never claim a change that did not happen.
-    if text.len() >= full.len() || text.is_empty() {
-        return Compressed { text: full, detail: "full" };
+    // A stronger level must never cost more than a weaker one, whatever the file looks like.
+    let weaker = if level > 1 {
+        compress(path, content, role, level - 1, cx)
+    } else {
+        Compressed { text: tidy(content), detail: "full" }
+    };
+    if text.is_empty() || text.len() >= weaker.text.len() {
+        return weaker;
     }
     Compressed { text, detail }
 }
@@ -89,10 +93,23 @@ fn script(content: &str, ext: &str, level: u8, first_line: usize, cx: &Context) 
     };
     if level >= 4 {
         if let Some(outline) = syntax::outline(content, ext, first_line) {
-            return outline;
+            return shorten_outline(outline);
         }
     }
     syntax::fold(content, ext, &options).unwrap_or_else(|| fold_braces(content, options.max_body_lines))
+}
+
+/// Very long outlines keep the top-level symbols first.
+fn shorten_outline(outline: Vec<String>) -> String {
+    const MAX: usize = 150;
+    let total = outline.len();
+    let mut lines = outline;
+    if total > MAX {
+        lines.retain(|l| !l.split_once(": ").is_some_and(|(_, symbol)| symbol.starts_with(' ')));
+        lines.truncate(MAX);
+        lines.push(format!("… {} more symbols", total - lines.len()));
+    }
+    lines.join("\n")
 }
 
 /// Fallback for brace languages without a bundled grammar (Kotlin, C#, Swift, Dart, …):
@@ -202,7 +219,10 @@ fn docs(path: &str, content: &str, level: u8) -> (String, &'static str) {
     let mut code: Option<Vec<&str>> = None;
     let mut paragraph = 0; // Paragraphs already kept under the current heading.
     let mut in_paragraph = false;
-    for line in content.lines() {
+    let lines: Vec<&str> = content.lines().collect();
+    for (i, line) in lines.iter().copied().enumerate() {
+        // reStructuredText underlines its headings.
+        let underlined = lines.get(i + 1).is_some_and(|next| is_underline(line, next));
         if line.trim_start().starts_with("```") {
             match code.take() {
                 None => code = Some(vec![line]),
@@ -215,8 +235,10 @@ fn docs(path: &str, content: &str, level: u8) -> (String, &'static str) {
             }
         } else if let Some(block) = &mut code {
             block.push(line);
-        } else if line.starts_with('#') {
-            out.push(line.to_string());
+        } else if i > 0 && is_underline(lines[i - 1], line) {
+            // Belongs to the heading that was just written.
+        } else if line.starts_with('#') || underlined {
+            out.push(if underlined { format!("# {line}") } else { line.to_string() });
             paragraph = 0;
             in_paragraph = false;
         } else if level == 2 {
@@ -246,6 +268,16 @@ fn docs(path: &str, content: &str, level: u8) -> (String, &'static str) {
             "long examples removed"
         },
     )
+}
+
+fn is_underline(title: &str, line: &str) -> bool {
+    let line = line.trim_end();
+    let mark = line.chars().next().unwrap_or(' ');
+    "=-~^\"*+#".contains(mark)
+        && line.len() >= 3
+        && line.chars().all(|c| c == mark)
+        && title.chars().next().is_some_and(char::is_alphanumeric)
+        && line.len() >= title.trim_end().chars().count()
 }
 
 fn stylesheet(content: &str, level: u8) -> String {

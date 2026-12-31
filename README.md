@@ -39,11 +39,13 @@
 
 ## Fitur Utama · Key Features
 
-- **Penilaian File Cerdas** — Setiap file diberi Context Priority Score (CPS) berdasarkan perannya: kode sumber, konfigurasi, atau dokumentasi. Source selalu diprioritaskan.
-- **Kompresi Semantik** — Bukan pemotongan acak. `repomd` menganalisis struktur kode dan menghapus hanya bagian yang paling tidak kritis sesuai preset yang dipilih.
+- **Penilaian File Cerdas** — File diurutkan dari perannya, berapa banyak file lain yang meng-import-nya, dan seberapa padat logikanya.
+- **Mode Fokus** — `--focus "login session"` menampilkan file yang cocok secara utuh, sisanya cukup signature.
+- **Aman Ditempel** — `.env`, file kunci, dan token yang formatnya dikenali tidak ikut masuk ke output.
+- **Kompresi Semantik** — Bukan pemotongan acak. Isi fungsi yang panjang dilipat menjadi catatan seperti `{ … 42 lines; calls loadUser }`, sedangkan signature-nya tetap ada. Memakai tree-sitter untuk Rust, Python, JavaScript, TypeScript, Go, Java, PHP, Ruby, C, dan C++.
 - **Lokal & Remote** — Bekerja langsung pada direktori lokal maupun URL GitHub, tanpa perlu clone manual.
-- **Empat Level Preset** — Dari `light` hingga `ultra`, pilih tingkat kompresi yang sesuai dengan batas token LLM kamu.
-- **Pengemasan Knapsack** — Algoritma knapsack mengemas file-file dengan skor tertinggi secara optimal dalam batas token yang ditentukan, tanpa pernah melebihi anggaran.
+- **Empat Level Preset** — Dari `light` hingga `ultra`. Tanpa `-p`, `repomd` memilih yang paling detail yang masih muat.
+- **Anggaran Token Pasti** — Batas `-t` berlaku untuk seluruh output dan dicek pada hasil akhirnya. Kalau tidak muat, file yang kurang penting diringkas lebih dulu.
 - **Siap CI/CD** — Output format JSON tersedia untuk integrasi dengan pipeline otomatis.
 
 ---
@@ -87,10 +89,16 @@ Wizard akan meminta input berikut secara berurutan:
 
 ### Buat dari Direktori Lokal · Generate from Local Directory
 
-Menghasilkan `repo.md` dari direktori aktif dengan preset `medium` dan batas 50 ribu token.
+Menghasilkan `repo.md` dari direktori aktif dengan batas 50 ribu token.
 
 ```bash
-repomd generate
+repomd .
+```
+
+Sedang mengerjakan satu bagian saja? Sebutkan, supaya file yang cocok tampil utuh.
+
+```bash
+repomd . --focus "login session"
 ```
 
 ---
@@ -100,7 +108,8 @@ repomd generate
 Tidak perlu clone manual. Tempel URL langsung — `repomd` akan melakukan clone sementara ke direktori temporer, mengekstrak konteks, lalu membersihkan hasilnya secara otomatis.
 
 ```bash
-repomd generate https://github.com/torvalds/linux -p ultra -t 100000
+repomd pallets/flask -p ultra
+repomd https://github.com/pallets/flask -t 100k
 ```
 
 ---
@@ -110,7 +119,7 @@ repomd generate https://github.com/torvalds/linux -p ultra -t 100000
 Lewati pembuatan file dan salin hasil langsung ke clipboard sistem.
 
 ```bash
-repomd generate --copy
+repomd . --copy
 ```
 
 ---
@@ -123,7 +132,7 @@ Lihat bagaimana `repomd` menilai dan mengurutkan file sebelum proses dimulai.
 repomd inspect
 ```
 
-Perintah ini menampilkan dashboard interaktif dengan Context Priority Score (CPS) dan kategori setiap file — Source, Config, atau Docs.
+Perintah ini menampilkan skor, peran, dan jumlah pemakai setiap file, serta daftar file yang tidak ikut beserta alasannya.
 
 ---
 
@@ -131,8 +140,11 @@ Perintah ini menampilkan dashboard interaktif dengan Context Priority Score (CPS
 
 | Flag | Keterangan · Description |
 |:---|:---|
-| `-t, --tokens <NUM>` | Batas maksimum token · Max token budget (default: `50,000`) |
-| `-p, --preset <STR>` | Level kompresi: `light` · `medium` · `aggressive` · `ultra` |
+| `-t, --tokens <NUM>` | Batas token seluruh output, misalnya `30000` atau `128k` (default: `50k`) |
+| `-p, --preset <STR>` | `light` · `medium` · `aggressive` · `ultra` (default: yang paling detail yang muat) |
+| `-f, --focus <KATA>` | Yang sedang dikerjakan; file yang cocok tampil utuh dan paling atas |
+| `-o, --output <FILE>` | File tujuan, atau `-` untuk standard output (default: `repo.md`) |
+| `--include-tests` | Ikutkan file tes (default: tidak ikut) |
 | `--dry-run` | Pratinjau hasil tanpa menulis file apapun ke disk |
 | `--copy` | Salin hasil langsung ke clipboard |
 | `-v, --verbose` | Tampilkan statistik kompresi tiap file di dashboard |
@@ -155,9 +167,8 @@ Repositori · Repository
         │
         ▼
   [2] Penilaian · Scoring
-        Setiap file diberi Context Priority Score (CPS)
-        berdasarkan perannya dalam repositori.
-        Source > Config > Docs
+        Setiap file diberi skor 0 sampai 100.
+        Peran + jumlah import + kepadatan logika
         │
         ▼
   [3] Kompresi · Compression
@@ -166,8 +177,8 @@ Repositori · Repository
         │
         ▼
   [4] Perakitan · Assembly
-        File dikemas secara optimal menggunakan
-        algoritma knapsack dalam batas token.
+        Tingkat detail tiap file dipilih supaya
+        seluruh output muat dalam batas token.
         │
         ▼
   repo.md  /  Clipboard
@@ -175,111 +186,18 @@ Repositori · Repository
 
 ### Level Kompresi · Compression Levels
 
-| Preset | Reduksi · Reduction | Yang Dipertahankan · What Is Kept |
+| Preset | Lebih kecil (median) | Yang Dipertahankan · What Is Kept |
 |:---|:---:|:---|
-| `light` | ~30% | Seluruh kode — hanya spasi dan komentar dihapus |
-| `medium` | ~60% | Struct, enum, dan signature fungsi |
-| `aggressive` | ~80% | Antarmuka publik saja · Public interfaces only |
-| `ultra` | ~95% | Ringkasan metadata singkat per file |
+| `light` | @LIGHT@ | Semua kode, hanya baris kosong berlebih yang dihapus |
+| `medium` | @MEDIUM@ | Fungsi pendek utuh, isi fungsi panjang dilipat |
+| `aggressive` | @AGGRESSIVE@ | Signature, tipe, dan komentar dokumentasi |
+| `ultra` | @ULTRA@ | Kerangka: satu baris per simbol, dengan nomor baris |
 
 ---
 
 ## Benchmark
 
-Pengujian dilakukan terhadap delapan repositori nyata dengan skala berbeda, mulai dari proyek mikro hingga monorepo berskala besar. Seluruh token dihitung menggunakan pendekatan aproksimasi GPT-4 `cl100k_base` (~4 karakter/token).
-
-> Benchmarks were conducted against eight real-world repositories of varying scale. All token counts use the GPT-4 cl100k_base approximation (~4 chars/token).
-
----
-
-### Jumlah Token Mentah · Raw Token Count
-
-Gambaran volume data mentah dari setiap repositori sebelum kompresi diterapkan.
-
-<div align="center">
-
-![Raw Token Count per Repository](./benchmarks/chart_raw_tokens.png)
-
-</div>
-
----
-
-### Reduksi Token: Mentah vs Ultra · Token Reduction: Raw vs Ultra
-
-Perbandingan langsung antara jumlah token sebelum dan sesudah kompresi preset `ultra` diterapkan pada setiap repositori.
-
-> Direct comparison of token counts before and after applying the `ultra` compression preset across all repositories.
-
-<div align="center">
-
-![Token Reduction: Raw vs Ultra Compressed](./benchmarks/chart_token_reduction.png)
-
-</div>
-
----
-
-### Rasio Kompresi per Preset · Compression Ratio by Preset
-
-Rasio kompresi seluruh preset dibandingkan secara bersamaan, dengan garis baseline Repomix dan Gitingest sebagai referensi kompetitif.
-
-> Compression ratios across all presets, plotted alongside Repomix and Gitingest baselines for competitive reference.
-
-<div align="center">
-
-![Compression Ratio by Preset × Repository](./benchmarks/chart_compression_ratio.png)
-
-</div>
-
----
-
-### Perbandingan Kompetitif · Competitive Comparison
-
-Rata-rata rasio kompresi `repomd` di semua preset dibandingkan dengan alat serupa yang tersedia secara publik.
-
-> Average compression ratios for all `repomd` presets compared against publicly available tools.
-
-<div align="center">
-
-![Tool Comparison: Average Compression Ratio](./benchmarks/chart_competitive.png)
-
-</div>
-
-`repomd` preset `medium` sudah melampaui performa Repomix (2.3×) dan Gitingest (1.8×) pada seluruh repositori yang diuji. Preset `ultra` mencapai reduksi rata-rata **20×** — sepuluh kali lebih besar dibanding Repomix.
-
----
-
-### Kecepatan Pemindaian · Scan Speed
-
-Hubungan antara jumlah file kode dan waktu pemindaian, memperlihatkan skalabilitas near-linear pada semua skala repositori.
-
-> Relationship between code file count and scan time, demonstrating near-linear scalability across all repository scales.
-
-<div align="center">
-
-![Scan Speed: Code Files vs Processing Time](./benchmarks/chart_scan_speed.png)
-
-</div>
-
----
-
-### Hasil per Repositori · Per-Repository Results
-
-| Repositori | Skala | File | Raw Tokens | Ultra Tokens | Rasio | Scan Time |
-|:---|:---:|:---:|:---:|:---:|:---:|:---:|
-| fakewriter | Micro | 19 | 12,437 | 621 | **20.0×** | 874ms |
-| repomd | Small | 38 | 133,861 | 6,693 | **20.0×** | 28ms |
-| balistik | Small | 25 | 49,749 | 2,487 | **20.0×** | 550ms |
-| scraperllm | Medium | 12 | 25,954 | 1,297 | **20.0×** | 185ms |
-| halalweb | Medium | 16 | 30,681 | 1,534 | **20.0×** | 166ms |
-| Artificial General Detector | Large | 98 | 523,869 | 26,193 | **20.0×** | 607ms |
-| ourcreativity | XL | 196 | 612,919 | 30,645 | **20.0×** | 2,891ms |
-| nevil | XL | 19 | 19,246 | 962 | **20.0×** | 181ms |
-
-### Laporan Lengkap · Full Reports
-
-- [`benchmarks/repomd_benchmark_report.docx`](./benchmarks/repomd_benchmark_report.docx) — Analisis performa standar
-- [`benchmarks/repomd_ultra_benchmark_report.docx`](./benchmarks/repomd_ultra_benchmark_report.docx) — Analisis mendalam pada seluruh repositori nyata
-- [`benchmarks/benchmark_results.json`](./benchmarks/benchmark_results.json) — Data mentah seluruh hasil pengujian
+Angka di atas adalah median dari delapan repositori publik, diukur dengan menjalankan binary `repomd` dan menghitung token di file yang benar-benar ditulisnya. Tabel per repositori dan metodenya ada di [`benchmarks/RESULTS.md`](./benchmarks/RESULTS.md); skripnya di [`benchmarks/run.py`](./benchmarks/run.py).
 
 ---
 
