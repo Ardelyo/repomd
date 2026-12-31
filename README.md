@@ -49,6 +49,10 @@ Lalu jalankan `repomd` di folder proyekmu, dan wizard-nya akan memandu. Atau lan
 
 </details>
 
+## Lagi mentok karena error?
+
+Buka [`bantu/index.html`](bantu/) di browser, tanpa pasang apa-apa. Masukkan folder proyekmu, tempel errornya, dan dapat satu pesan siap kirim ke AI yang isinya cuma file yang berhubungan.
+
 ## Cara memilih isinya
 
 Tiap berkas dapat skor dari tiga hal:
@@ -102,7 +106,7 @@ Measured on eight public repositories, the `ultra` preset makes the output 8.2×
 
 ## Isi repo
 
-`core/` mesinnya, `cli/` perintah `repomd`, `api/` dan `web/` versi web, `extensions/github-action/` GitHub Action, dan `benchmarks/` pengukurnya.
+`core/` mesinnya, `cli/` perintah `repomd`, `api/` dan `web/` versi web, `bantu/` halaman buat memperbaiki error, `extensions/github-action/` GitHub Action, dan `benchmarks/` pengukurnya.
 
 Nemu yang janggal atau mau bantu? Buka [issue](https://github.com/Ardelyo/repomd/issues) atau kirim pull request. Lisensi [MIT](./LICENSE).
 
