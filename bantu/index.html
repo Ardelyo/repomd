@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>repomd: bantu perbaiki error</title>
+<meta name="claude:search" content="Alat untuk orang yang bikin aplikasi pakai AI. Masukkan folder atau zip proyek, tempel pesan error, lalu salin satu pesan siap kirim ke ChatGPT, Claude, atau Gemini. File yang berhubungan dipilih otomatis dan rahasia dihapus. Tampilan putih dengan cat biru.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f7f9fb,#0c1230);--ink:light-dark(#10142b,#eef2ff);--soft:light-dark(#4d5678,#b0bbe2);--paint:#183ad7;--line:light-dark(#183ad7,#5f7cff);--field:light-dark(#ffffff,#151d45);--edge:light-dark(#8d99c9,#5a69a8);--wash:light-dark(#e3e9ff,#1b2758);--bad:light-dark(#b3182d,#ff9aa8)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+header{background:var(--paint);color:#fff;padding:28px 20px 76px;position:relative}
+header>*,main{max-width:760px;margin-inline:auto}
+header svg{position:absolute;left:0;right:0;bottom:-1px;width:100%;max-width:none;height:46px;fill:var(--bg)}
+.name{font-weight:600;font-size:18px;display:block}
+h1{font-size:clamp(34px,7vw,52px);line-height:1.05;font-weight:800;letter-spacing:-.02em;margin:34px auto 12px;text-wrap:balance}
+header p{margin:0 auto;font-size:19px;max-width:760px}
+main{padding:8px 20px 64px;max-width:800px}
+ol{list-style:none;margin:0;padding:0}
+.step{position:relative;padding:0 0 40px 48px}
+.step::before{content:"";position:absolute;left:14px;top:8px;bottom:-8px;width:6px;border-radius:3px;background:var(--line)}
+.step:last-child::before{bottom:auto;height:24px}
+.step::after{content:attr(data-n);position:absolute;left:0;top:0;width:34px;height:34px;border-radius:50%;background:var(--paint);color:#fff;font-weight:800;display:grid;place-items:center;box-shadow:0 0 0 5px var(--bg)}
+h2{font-size:23px;line-height:1.25;margin:0 0 10px;padding-top:2px}
+p{margin:0 0 12px}.soft{color:var(--soft);font-size:15px}
+label,legend{font-weight:600;display:block;margin:0 0 6px;padding:0}
+fieldset{border:0;margin:0 0 18px;padding:0}
+.drop{border:2px dashed var(--line);border-radius:14px;padding:22px;background:var(--field)}
+.drop.over{background:var(--wash)}
+.row{display:flex;flex-wrap:wrap;gap:10px}
+button{font:inherit;font-weight:600;min-height:46px;padding:9px 18px;border-radius:10px;border:2px solid var(--line);background:none;color:var(--ink);cursor:pointer}
+button:hover{background:var(--wash)}
+button.main{background:var(--paint);border-color:var(--paint);color:#fff;font-size:18px}
+button.main:hover{background:#0f2bb0}
+button[aria-pressed=true]{background:var(--paint);border-color:var(--paint);color:#fff}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.link{border:0;padding:0 2px;min-height:44px;text-decoration:underline;text-underline-offset:4px}
+textarea{font:16px/1.5 inherit;font-family:inherit;width:100%;border:1.5px solid var(--edge);border-radius:10px;background:var(--field);color:var(--ink);padding:12px 14px;resize:vertical;margin-bottom:18px}
+#problem{min-height:150px}#tried{min-height:76px}#message{min-height:260px;font-size:15px;margin:16px 0 0}
+.bad{color:var(--bad);font-weight:600}.bad:empty,.note:empty{display:none}
+.note{background:var(--wash);border-radius:10px;padding:12px 16px}
+ul{list-style:none;margin:0 0 18px;padding:0}
+li.f{display:flex;flex-wrap:wrap;gap:0 12px;padding:9px 0;border-bottom:1px solid var(--wash)}
+li.f b{overflow-wrap:anywhere;font-weight:600}li.f span{color:var(--soft);font-size:15px}
+[hidden]{display:none!important}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;text-decoration:underline;text-underline-offset:4px}
+footer{color:var(--soft);font-size:15px;border-top:1px solid var(--wash);padding-top:18px}
+footer a{color:inherit}
+</style>
+</head>
+<body>
+<header>
+  <span class="name">repomd</span>
+  <h1>Error lagi? Bawa pesan yang lengkap ke AI.</h1>
+  <p>Tempel errornya. repomd mencari file yang berhubungan, lalu menyusun satu pesan siap kirim ke ChatGPT, Claude, atau Gemini.</p>
+  <svg viewBox="0 0 1200 46" preserveAspectRatio="none" aria-hidden="true"><path d="M0 46V22l38-7 44 9 61-13 52 8 70-10 47 12 66-6 58 9 73-15 49 11 62-4 57 10 71-12 60 7 48-9 77 13 55-8 66 5 52-11 60 9 34-5V46z"/></svg>
+</header>
+<main>
+<ol>
+  <li class="step" data-n="1">
+    <h2>Masukkan proyekmu</h2>
+    <div class="drop" id="drop">
+      <p>Tarik folder atau file .zip proyekmu ke sini.</p>
+      <div class="row">
+        <button type="button" id="pickFolder">Pilih folder</button>
+        <button type="button" id="pickZip">Pilih .zip</button>
+        <button type="button" class="link" id="sample">Coba pakai contoh</button>
+      </div>
+      <input type="file" id="folder" webkitdirectory multiple hidden>
+      <input type="file" id="zip" accept=".zip,application/zip" hidden>
+    </div>
+    <p class="soft" style="margin-top:10px">File proyekmu cuma dibaca di browser ini dan nggak dikirim ke mana-mana. Pakai Lovable, Bolt, atau GitHub? Unduh proyeknya sebagai .zip dulu.</p>
+    <p id="loaded" class="note" aria-live="polite"></p>
+    <p id="loadError" class="bad" aria-live="polite"></p>
+  </li>
+  <li class="step" data-n="2">
+    <h2>Ceritakan masalahnya</h2>
+    <fieldset>
+      <legend>Kamu mau apa?</legend>
+      <div class="row" id="goals">
+        <button type="button" data-goal="error" aria-pressed="true">Perbaiki error</button>
+        <button type="button" data-goal="fitur" aria-pressed="false">Tambah sesuatu</button>
+        <button type="button" data-goal="pindah" aria-pressed="false">Lanjut di AI lain</button>
+      </div>
+    </fieldset>
+    <label for="problem" id="problemLabel">Tempel pesan error, atau ceritakan apa yang rusak</label>
+    <textarea id="problem" aria-describedby="problemError" spellcheck="false"></textarea>
+    <div id="triedBox">
+      <label for="tried">Apa yang sudah dicoba? (boleh kosong)</label>
+      <textarea id="tried" placeholder="Misalnya: sudah minta AI ganti useCart, tapi errornya balik lagi"></textarea>
+    </div>
+    <fieldset>
+      <legend>Panjang pesan</legend>
+      <div class="row" id="sizes">
+        <button type="button" data-size="6000" aria-pressed="false">Pendek</button>
+        <button type="button" data-size="15000" aria-pressed="true">Sedang</button>
+        <button type="button" data-size="40000" aria-pressed="false">Panjang</button>
+      </div>
+      <p class="soft" style="margin:8px 0 0">Kalau AI bilang pesannya kepanjangan, pilih Pendek.</p>
+    </fieldset>
+    <p id="problemError" class="bad" aria-live="polite"></p>
+    <button type="button" class="main" id="make">Buat pesan</button>
+  </li>
+  <li class="step" data-n="3">
+    <h2 id="resultTitle" tabindex="-1">Salin dan tempel ke AI</h2>
+    <p id="waiting" class="soft">Pesanmu muncul di sini setelah langkah 1 dan 2.</p>
+    <div id="result" hidden>
+      <p id="warn" class="note"></p>
+      <p id="summary"></p>
+      <ul id="files"></ul>
+      <div class="row">
+        <button type="button" class="main" id="copy">Salin pesan</button>
+      </div>
+      <p id="copied" class="soft" aria-live="polite" style="margin-top:10px"></p>
+      <details><summary>Lihat isi pesannya</summary><textarea id="message" readonly aria-label="Isi pesan"></textarea></details>
+    </div>
+  </li>
+</ol>
+<footer>
+  <p>Kunci API, password database, dan isi .env dihapus dari pesan kalau formatnya dikenali. Tetap cek sekilas sebelum mengirim. Pilihan filenya bisa meleset, jadi pesannya meminta AI bertanya dulu kalau ada yang kurang.</p>
+  <p><a href="https://github.com/Ardelyo/repomd">repomd di GitHub</a></p>
+</footer>
+</main>
+<script id="engine">
+// The engine: picks the files that belong to a problem and writes the message.
+// Everything is in this one file, so it can be sent to someone and opened from disk. Tests: engine.test.js
+(function (root) {
+  'use strict';
+
+  // ─── Which files count ───────────────────────────────────────────────────
+
+  const SKIP_DIRS = new Set(
+    'node_modules .git .svn .hg .next .nuxt .svelte-kit .output .vercel .netlify .turbo .cache .parcel-cache .expo .gradle .idea .vscode .dart_tool .venv venv __pycache__ .pytest_cache dist build out target vendor coverage Pods bower_components'.split(' '),
+  );
+  const SKIP_FILES = /(^|\/)(package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb?|composer\.lock|Gemfile\.lock|Cargo\.lock|poetry\.lock|uv\.lock|\.DS_Store|Thumbs\.db)$|\.min\.(js|css)$|\.map$|\.log$/i;
+  const BINARY = /\.(png|jpe?g|gif|webp|avif|ico|icns|bmp|tiff?|psd|svg|mp[34]|m4a|mov|avi|webm|wav|ogg|flac|woff2?|ttf|otf|eot|pdf|docx?|xlsx?|pptx?|zip|gz|tgz|bz2|7z|rar|jar|war|apk|aab|ipa|exe|dll|so|dylib|bin|dat|class|pyc|o|a|wasm|db|sqlite3?|onnx|pt|glb|gltf|fbx|obj)$/i;
+  const MAX_BYTES = 600_000;
+
+  function skipDir(name) {
+    return SKIP_DIRS.has(name);
+  }
+
+  function wanted(path, size) {
+    const parts = path.split('/');
+    if (parts.slice(0, -1).some(skipDir)) return false;
+    return size <= MAX_BYTES && !BINARY.test(path) && !SKIP_FILES.test(path);
+  }
+
+  /** Drops the folder that a zip or a folder picker puts in front of every path. */
+  function stripRoot(paths) {
+    const first = paths[0]?.split('/')[0];
+    const wrapped = paths.length > 1 && paths.every((p) => p.startsWith(first + '/'));
+    return wrapped ? paths.map((p) => p.slice(first.length + 1)) : paths;
+  }
+
+  // ─── Secrets ─────────────────────────────────────────────────────────────
+
+  const SECRETS = new RegExp(
+    [
+      '-----BEGIN [A-Z ]*PRIVATE KEY-----[\\s\\S]*?-----END [A-Z ]*PRIVATE KEY-----',
+      '\\b(?:AKIA|ASIA)[0-9A-Z]{16}\\b',
+      '\\bgh[pousr]_[A-Za-z0-9]{36,}',
+      '\\bgithub_pat_[A-Za-z0-9_]{60,}',
+      '\\bsk-[A-Za-z0-9_-]{32,}',
+      '\\b[sr]k_live_[A-Za-z0-9]{20,}',
+      '\\bsb_secret_[A-Za-z0-9_-]{20,}',
+      '\\bxox[abprs]-[A-Za-z0-9-]{20,}',
+      '\\bAIza[A-Za-z0-9_-]{35}',
+      '\\beyJ[A-Za-z0-9_-]{10,}\\.eyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{20,}',
+      '(?<=\\b[a-z][a-z0-9+]*:\\/\\/[^\\s:@/"\']*:)[^\\s@/"\']+(?=@)',
+    ].join('|'),
+    'g',
+  );
+  const HIDDEN = '[rahasia dihapus]';
+
+  function isSecretFile(path) {
+    const name = path.split('/').pop().toLowerCase();
+    if (/(example|sample|template|dist)$/.test(name)) return false;
+    return /^\.env(\..+)?$|^\.(npmrc|pypirc|netrc|htpasswd)$|^(credentials|secrets)\.(json|ya?ml|toml)$|^id_(rsa|dsa|ecdsa|ed25519)$|^service-account.*\.json$|\.(pem|key|p12|pfx|jks|keystore)$/.test(name);
+  }
+
+  // ─── Reading the problem ─────────────────────────────────────────────────
+
+  // People describe the problem in Indonesian while the code is in English.
+  const ENGLISH = {
+    masuk: 'login signin auth', login: 'signin auth', keluar: 'logout signout', daftar: 'register signup list', sandi: 'password', akun: 'account user profile',
+    pengguna: 'user', profil: 'profile', keranjang: 'cart basket', bayar: 'payment checkout pay', pembayaran: 'payment checkout', harga: 'price', ongkir: 'shipping',
+    pesanan: 'order', pesan: 'message order chat', produk: 'product', barang: 'product item', gambar: 'image img', foto: 'photo image', video: 'video', unggah: 'upload', unduh: 'download',
+    cari: 'search filter', pencarian: 'search', simpan: 'save store', hapus: 'delete remove', ubah: 'edit update', tambah: 'add create', kirim: 'send submit', tombol: 'button', menu: 'nav menu navbar',
+    halaman: 'page', beranda: 'home', tentang: 'about', pengaturan: 'settings', pemberitahuan: 'notification toast', notifikasi: 'notification toast', tanggal: 'date', waktu: 'time', jadwal: 'schedule calendar',
+    laporan: 'report', grafik: 'chart', data: 'data', tabel: 'table', formulir: 'form', isian: 'form input', gelap: 'dark theme', tema: 'theme', warna: 'color style', tampilan: 'layout style css', gulir: 'scroll',
+    muat: 'load loading', loading: 'loading', komentar: 'comment', suka: 'like', bagikan: 'share', peta: 'map', bahasa: 'language i18n locale', admin: 'admin', galeri: 'gallery', karya: 'work', skor: 'score', permainan: 'game',
+  };
+  const COMMON = new Set(
+    ('yang dan atau ini itu ada aku saya kamu dia kita nggak tidak gak bisa mau tapi kalau saat waktu terus jadi buat untuk dari dengan pada sudah belum lagi habis pas kenapa muncul kosong semua cuma harus tolong isi klik tekan error gagal rusak ' +
+      'the and for not with from this that are was has have when then null undefined true false type typeerror referenceerror syntaxerror error cannot read reading properties property failed http https localhost node modules internal webpack ' +
+      'keep when while after before into onto other another only also more than its make use using used allow prevent avoid stop add new all some still without does doing should would now one two out off per via set get ' +
+      'const let var function return import export default string number object array value src app index main file line call most recent last traceback module found expected unexpected token').split(' '),
+  );
+
+  const words = (text) =>
+    (text
+      .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+      .toLowerCase()
+      .match(/[a-z][a-z0-9]{2,}/g) || []);
+
+  /** deleting, deleted and deletes all become delet. */
+  const stem = (w) => {
+    const root = w.replace(/(ies|ing|ed|es|s|e|y)$/, '');
+    return root.length >= 3 ? root : w;
+  };
+
+  function count(list) {
+    const n = new Map();
+    for (const w of list) n.set(w, (n.get(w) || 0) + 1);
+    return n;
+  }
+
+  /** File positions such as src/App.tsx:42:10 or File "app/main.py", line 12. */
+  function mentions(problem) {
+    const found = [];
+    const re = /((?:[\w@.()[\]+~-]+[\\/])*[\w@.()[\]+~-]*\w\.[A-Za-z]{1,6})(?:\?[^\s:)]*)?(?:["']?,\s*line\s+(\d+)|:(\d+)|\((\d+))?/g;
+    for (const m of problem.matchAll(re)) {
+      const before = problem.slice(Math.max(0, m.index - 80), m.index).split(/\s/).pop();
+      const path = (before + m[1]).replace(/\\/g, '/');
+      if (/node_modules|site-packages/.test(path)) continue;
+      found.push({ path: path.replace(/^.*?:\/\/[^/]+\//, '').replace(/^\W+/, ''), line: Number(m[2] || m[3] || m[4]) || 0 });
+    }
+    return found;
+  }
+
+  /** The project file whose path shares the longest ending with the mentioned one. */
+  function locate(mention, paths) {
+    const wantedParts = mention.path.split('/').reverse();
+    let best = null, depth = 0, tie = false;
+    for (const path of paths) {
+      const parts = path.split('/').reverse();
+      let n = 0;
+      while (n < parts.length && parts[n] === wantedParts[n]) n++;
+      if (n > depth) [best, depth, tie] = [path, n, false];
+      else if (n === depth && n > 0) tie = true;
+    }
+    return tie && depth < 2 && wantedParts.length > 1 ? null : best;
+  }
+
+  // ─── Who imports whom ────────────────────────────────────────────────────
+
+  const JS = /\.(jsx?|tsx?|mjs|cjs|mts|cts|vue|svelte|astro|html)$/;
+  const bare = (path) => path.replace(/\.[^./]+$/, '').replace(/\/(index|__init__|mod)$/, '');
+
+  function join(dir, relative) {
+    const parts = dir ? dir.split('/') : [];
+    for (const p of relative.split('/')) {
+      if (p === '..') parts.pop();
+      else if (p && p !== '.') parts.push(p);
+    }
+    return parts.join('/');
+  }
+
+  function imports(files) {
+    const exact = new Map(), endings = new Map();
+    for (const { path } of files) {
+      exact.set(path, path);
+      if (!exact.has(bare(path))) exact.set(bare(path), path);
+      const last = bare(path).split('/').pop();
+      endings.set(last, [...(endings.get(last) || []), path]);
+    }
+    const byEnding = (name) => {
+      const hits = (endings.get(bare(name).split('/').pop()) || []).filter((p) => ('/' + bare(p)).endsWith('/' + bare(name)));
+      return hits.length === 1 ? hits[0] : null;
+    };
+    const uses = new Map();
+    for (const { path, text } of files) {
+      const dir = path.split('/').slice(0, -1).join('/');
+      const found = new Set();
+      const add = (p) => p && p !== path && found.add(p);
+      if (JS.test(path)) {
+        for (const m of text.matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*|<script[^>]+src=)["']([^"'\n]+)["']/g)) {
+          const spec = m[1];
+          if (spec.startsWith('.')) add(exact.get(join(dir, spec)) || exact.get(bare(join(dir, spec))));
+          else if (/^(@|~|\$lib)?\//.test(spec)) add(byEnding(spec.replace(/^(@|~|\$lib)?\//, '')));
+        }
+      } else if (/\.pyi?$/.test(path)) {
+        for (const m of text.matchAll(/^\s*(?:from\s+([.\w]+)\s+import\s+([\w, ]+)|import\s+([\w.]+))/gm)) {
+          const name = m[1] || m[3];
+          const dots = name.match(/^\.*/)[0].length;
+          const base = dots ? join(dir, '../'.repeat(dots - 1) + name.slice(dots).replace(/\./g, '/')) : name.replace(/\./g, '/');
+          const look = (n) => exact.get(n) || (dots ? null : byEnding(n));
+          add(look(base));
+          for (const part of (m[2] || '').split(',')) if (part.trim()) add(look(`${base}/${part.trim().split(' ')[0]}`));
+        }
+      } else {
+        for (const m of text.matchAll(/^\s*(?:import|use|include|require(?:_once|_relative)?|#\s*include|(?:pub\s+)?mod)\s*\(?\s*(?:static\s+)?["'<]?([\w.\\/:-]+)/gm)) {
+          const name = m[1].replace(/::|\\|\.(?=[A-Za-z]\w*(\.|$))/g, '/').replace(/^(package:[^/]+|crate|self|super)\//, '');
+          add(exact.get(join(dir, m[1])) || byEnding(name));
+        }
+      }
+      uses.set(path, found);
+    }
+    return uses;
+  }
+
+  // ─── Choosing files ──────────────────────────────────────────────────────
+
+  const CODE = /\.(jsx?|tsx?|mjs|cjs|mts|cts|vue|svelte|astro|html|css|scss|py|rb|php|go|rs|java|kt|swift|dart|cs|c|cc|cpp|h|hpp|sql|prisma|graphql|gs|lua|ex|exs)$/;
+  const TEST = /(^|\/)(tests?|__tests__|spec|e2e|cypress)\/|\.(test|spec)\.\w+$|_test\.\w+$/;
+
+  function rank(files, problem) {
+    const paths = files.map((f) => f.path);
+    const info = new Map(files.map((f) => [f.path, { ...f, score: 0, lines: new Set(), hits: new Set(), why: '' }]));
+
+    // 1. Files named in the error. The first one is closest to the crash.
+    let turn = 0;
+    for (const m of mentions(problem)) {
+      const file = info.get(locate(m, paths));
+      if (!file) continue;
+      if (!file.lines.size && !file.named) file.score += 100 / 1.25 ** turn++;
+      file.named = true;
+      if (m.line) file.lines.add(m.line);
+      file.why ||= m.line ? `disebut di error, baris ${m.line}` : 'disebut di pesanmu';
+    }
+
+    // 2. Words from the problem. A word that is rare in the project says more than a common one.
+    const terms = new Map();
+    const original = new Map();
+    const add = (w, weight) => {
+      if (COMMON.has(w)) return;
+      terms.set(stem(w), Math.max(terms.get(stem(w)) || 0, weight));
+      if (!original.has(stem(w))) original.set(stem(w), w);
+    };
+    const prose = problem.slice(0, 20000).replace(/\S*node_modules\S*/g, ' ').replace(/\S*[\\/]([\w.-]+)\.[A-Za-z]{1,6}\b\S*/g, ' $1 ');
+    const said = prose.toLowerCase().match(/[a-z]{3,}/g) || [];
+    said.forEach((w) => {
+      const root = [w, w.replace(/(nya|kan|in)$/, ''), w.replace(/^(di|ke|me|ber)/, '')].find((x) => Object.hasOwn(ENGLISH, x));
+      if (root) ENGLISH[root].split(' ').forEach((e) => add(e, 0.8));
+    });
+    words(prose).forEach((w) => add(w, 1));
+    const names = new Set((prose.match(/\b[A-Za-z_$][\w$]{3,}\b/g) || []).filter((n) => /[a-z][A-Z]|_/.test(n)));
+
+    // Counting like a search engine (BM25): often in a short file beats once in a long one.
+    const seen = files.map((f) => {
+      const body = count(words(f.text.slice(0, 200_000)).map(stem));
+      return { file: info.get(f.path), body, size: [...body.values()].reduce((a, b) => a + b, 0), path: new Set(words(f.path).map(stem)), gain: 0, share: 0 };
+    });
+    const average = seen.reduce((a, s) => a + s.size, 0) / (seen.length || 1) || 1;
+    const rarity = (test) => Math.max(0, Math.log((files.length + 1) / (seen.filter(test).length + 0.5)));
+    let most = 0;
+    for (const [term, weight] of terms) {
+      const inPath = rarity((s) => s.path.has(term)), inBody = rarity((s) => s.body.has(term));
+      if (inBody || inPath) most += weight * inBody;
+      for (const s of seen) {
+        const n = s.body.get(term) || 0;
+        const gain = weight * ((s.path.has(term) ? 2.5 * inPath : 0) + (inBody * 2.2 * n) / (n + 0.3 + (0.9 * s.size) / average));
+        if (gain <= 0) continue;
+        s.gain += gain;
+        s.share += weight * inBody;
+        s.file.hits.add(term);
+      }
+    }
+    // A file that covers the whole sentence beats one that repeats a single word of it.
+    for (const s of seen) if (s.gain) s.file.score += s.gain * (0.4 + s.share / (most || 1));
+    for (const name of names) {
+      const holders = files.filter((f) => f.text.includes(name));
+      if (!holders.length || holders.length > Math.max(3, files.length / 4)) continue;
+      for (const f of holders) {
+        const file = info.get(f.path);
+        const defines = new RegExp(`(function|const|let|var|class|def|fn|func|interface|type|struct)\\s+${name.replace(/\$/g, '\\$')}\\b`).test(f.text);
+        file.score += defines ? 25 : 12;
+        file.hits.add(name);
+        if (defines) file.why ||= `tempat ${name} dibuat`;
+      }
+    }
+    for (const f of info.values()) {
+      if (!f.named && TEST.test(f.path)) f.score *= 0.2;
+      else if (!f.named && !CODE.test(f.path)) f.score *= 0.35;
+      if (f.score > 0) f.reason = `berisi "${[...f.hits].slice(0, 2).map((h) => original.get(h) || h).join('", "')}"`;
+    }
+    const direct = [...info.values()].sort((a, b) => b.score - a.score);
+    const matched = direct[0]?.score > 1;
+
+    // 3. What the best files import, and who imports them.
+    const uses = imports(files);
+    const seeds = direct.slice(0, 5).filter((f) => f.score > 0).map((f) => ({ f, score: f.score }));
+    for (const { f, score } of seeds) {
+      for (const [from, targets] of uses) {
+        const [other, share, why] = from === f.path ? [null] : targets.has(f.path) ? [info.get(from), 0.25, `memakai ${f.path.split('/').pop()}`] : [null];
+        if (other) other.score += (score * share) / Math.sqrt(countUsers(uses, f.path)), other.reason ||= why;
+      }
+      for (const target of uses.get(f.path) || []) {
+        const other = info.get(target);
+        other.score += score * 0.45;
+        if (f.named || !other.reason) other.why ||= `dipakai oleh ${f.path.split('/').pop()}`;
+      }
+    }
+    for (const f of info.values()) f.why ||= f.reason || '';
+    // Without any clue, the files that everything depends on explain the project best.
+    if (!matched) {
+      for (const f of info.values()) {
+        f.score = countUsers(uses, f.path) + (/(^|\/)(main|index|app)\.\w+$/i.test(f.path) && CODE.test(f.path) ? 5 : 0);
+        f.why = f.score >= 5 ? 'pintu masuk atau sering dipakai' : 'bagian dari proyek';
+      }
+    }
+    return { matched, list: [...info.values()].filter((f) => f.score > 0).sort((a, b) => b.score - a.score || a.path.localeCompare(b.path)) };
+  }
+
+  const countUsers = (uses, path) => [...uses.values()].filter((t) => t.has(path)).length;
+
+  // ─── Writing the message ─────────────────────────────────────────────────
+
+  /** Rough on purpose, and rather too high than too low: every AI counts differently. */
+  const tokens = (text) => Math.ceil(text.length / 3.1);
+
+  function fence(path, text) {
+    const longest = Math.max(2, ...(text.match(/`{3,}/g) || []).map((f) => f.length));
+    const mark = '`'.repeat(longest + 1);
+    return `${mark}${path.includes('.') ? path.split('.').pop() : ''}\n${text.replace(/\s+$/, '')}\n${mark}`;
+  }
+
+  /** The parts of a long file around the lines that matter. */
+  function excerpt(file, room) {
+    const lines = file.text.split('\n');
+    const centers = [...file.lines].filter((n) => n <= lines.length);
+    const hits = [...file.hits];
+    for (let i = 0; i < lines.length && centers.length < 12; i++) {
+      const lower = lines[i].toLowerCase();
+      if (hits.some((h) => lines[i].includes(h) || (h.length > 4 && lower.includes(h)))) centers.push(i + 1);
+    }
+    if (!centers.length) centers.push(1);
+    let best = null;
+    for (const around of [60, 30, 15, 6, 2]) {
+      for (const count of [centers.length, Math.max(1, file.lines.size)]) {
+        const keep = new Set(lines.slice(0, 12).map((_, i) => i));
+        for (const c of centers.slice(0, count)) for (let i = Math.max(0, c - 1 - around); i < Math.min(lines.length, c + around); i++) keep.add(i);
+        const out = [];
+        for (let i = 0; i < lines.length; i++) {
+          if (keep.has(i)) {
+            out.push(lines[i].length > 400 ? lines[i].slice(0, 400) + ' …' : lines[i]);
+            continue;
+          }
+          let end = i;
+          while (end + 1 < lines.length && !keep.has(end + 1)) end++;
+          out.push(`… ${end - i + 1} baris dilewati, lanjut di baris ${end + 2} …`);
+          i = end;
+        }
+        best = out.join('\n');
+        if (tokens(best) <= room) return best;
+      }
+    }
+    return null;
+  }
+
+  function shorten(text, room) {
+    const max = Math.floor(room * 3.1);
+    if (text.length <= max) return text;
+    return `${text.slice(0, Math.floor(max * 0.7))}\n… (dipotong) …\n${text.slice(-Math.floor(max * 0.25))}`;
+  }
+
+  function tree(paths, room) {
+    const dirs = new Map();
+    for (const p of [...paths].sort()) {
+      const dir = p.split('/').slice(0, -1).join('/');
+      dirs.set(dir, [...(dirs.get(dir) || []), p]);
+    }
+    const line = ([, list]) => list.join(', ');
+    const all = [...dirs].map(line).join('\n');
+    if (tokens(all) <= room) return all;
+    const short = [...dirs].map(([dir, list]) => `${dir || '(utama)'}/ ${list.length} file`).join('\n');
+    return shorten(short, room);
+  }
+
+  function stack(files) {
+    const pkg = files.filter((f) => /(^|\/)package\.json$/.test(f.path)).sort((a, b) => a.path.length - b.path.length)[0];
+    if (pkg) {
+      try {
+        const json = JSON.parse(pkg.text);
+        const deps = Object.entries({ ...json.dependencies, ...json.devDependencies }).filter(([n]) => !/^@types\/|eslint|prettier/.test(n));
+        return deps.slice(0, 40).map(([n, v]) => `${n} ${v}`).join(', ');
+      } catch {}
+    }
+    const other = files.find((f) => /(^|\/)(requirements\.txt|pyproject\.toml|composer\.json|pubspec\.yaml|Gemfile|go\.mod)$/.test(f.path));
+    return other ? shorten(other.text.trim(), 300) : '';
+  }
+
+  const GOALS = {
+    error: {
+      open: 'Aplikasiku bermasalah dan aku butuh bantuanmu memperbaikinya. Aku membuatnya dengan bantuan AI dan bukan programmer, jadi pakai bahasa sederhana.',
+      about: 'Yang terjadi',
+      ask: [
+        'Jelaskan dulu penyebabnya dalam dua atau tiga kalimat, dan bagian kode mana yang membuktikannya.',
+        'Kalau belum yakin, jangan menebak. Sebutkan file mana dari daftar proyek yang perlu kamu lihat, atau satu hal yang harus aku cek.',
+        'Perbaiki penyebabnya dengan perubahan sesedikit mungkin. Jangan mengubah hal lain.',
+        'Untuk setiap perubahan, tulis nama filenya, potongan lama yang harus dicari, dan potongan baru penggantinya.',
+        'Terakhir, beri tahu cara mengecek bahwa masalahnya sudah hilang.',
+      ],
+    },
+    fitur: {
+      open: 'Aku mau menambah sesuatu di aplikasiku. Aku membuatnya dengan bantuan AI dan bukan programmer, jadi pakai bahasa sederhana.',
+      about: 'Yang mau ditambahkan',
+      ask: [
+        'Ceritakan rencananya dulu dalam beberapa kalimat: file mana yang berubah dan kenapa.',
+        'Kalau ada pilihan yang harus aku putuskan, tanyakan dulu sebelum menulis kode.',
+        'Ikuti gaya dan alat yang sudah dipakai proyek ini. Jangan menambah paket baru kalau tidak perlu.',
+        'Untuk setiap perubahan, tulis nama filenya, potongan lama yang harus dicari, dan potongan baru penggantinya.',
+        'Terakhir, beri tahu cara mencobanya, dan hal lama mana yang perlu dicek ulang.',
+      ],
+    },
+    pindah: {
+      open: 'Aku pindah ke sini dari AI lain dan mau melanjutkan proyek ini tanpa mengulang dari awal. Aku bukan programmer, jadi pakai bahasa sederhana.',
+      about: 'Sampai di mana dan mau lanjut apa',
+      ask: [
+        'Tulis dulu pemahamanmu tentang proyek ini dalam lima kalimat, supaya aku bisa mengoreksi.',
+        'Sebutkan file lain dari daftar proyek yang perlu kamu lihat.',
+        'Usulkan satu langkah berikutnya yang paling masuk akal, lalu tunggu persetujuanku.',
+        'Pertahankan gaya, alat, dan keputusan yang sudah ada di kode ini.',
+      ],
+    },
+  };
+
+  /**
+   * files: [{ path, text }], goal: 'error' | 'fitur' | 'pindah', budget: most tokens for the whole message.
+   */
+  function build({ files, goal, problem, tried = '', budget }) {
+    let secrets = 0;
+    const clean = (text) => text.replace(SECRETS, () => (secrets++, HIDDEN));
+    const hidden = files.filter((f) => isSecretFile(f.path));
+    const envNames = [...new Set(hidden.filter((f) => /(^|\/)\.env/.test(f.path)).flatMap((f) => [...f.text.matchAll(/^\s*(?:export\s+)?([A-Za-z_]\w*)\s*=/gm)].map((m) => m[1])))];
+    const open = files.filter((f) => !isSecretFile(f.path)).map((f) => ({ path: f.path, text: f.text }));
+    const { matched, list } = rank(open, problem);
+
+    const g = GOALS[goal];
+    const said = shorten(clean(problem.trim()), budget * 0.2);
+    const before = shorten(clean(tried.trim()), budget * 0.08);
+    const uses = clean(stack(open));
+    const head = [
+      g.open,
+      `## ${g.about}\n\n${goal === 'error' ? fence('', said) : said}`,
+      before && `## Yang sudah dicoba\n\n${before}\n\nJangan mengulang cara yang sudah gagal ini.`,
+      `## Tentang proyeknya\n\n${uses ? `Memakai: ${uses}\n\n` : ''}${envNames.length ? `Pengaturan rahasia yang sudah ada (isinya sengaja tidak aku kirim): ${envNames.slice(0, 40).join(', ')}\n\n` : ''}Semua file:\n\n${fence('', tree(open.map((f) => f.path), budget * (goal === 'pindah' ? 0.2 : 0.12)))}`,
+    ].filter(Boolean).join('\n\n');
+    const tail = `## Cara menjawab\n\n${g.ask.map((a, i) => `${i + 1}. ${a}`).join('\n')}`;
+    const intro = '## File yang paling berhubungan\n\nDipilih otomatis dari proyek, jadi mungkin ada yang kurang.';
+
+    let room = budget - tokens(head + intro + tail) - 20;
+    const chosen = [];
+    for (const file of list) {
+      if (chosen.length >= 25 || room < 120) break;
+      // The file named in the error may take most of the room. Guesses share it.
+      const limit = Math.min(room, file.named ? Math.max(room * 0.6, 400) : Math.max(budget * 0.16, 400));
+      const title = (part) => `### ${file.path}${part ? ' (sebagian)' : ''}`;
+      const whole = clean2(file.text);
+      let block = `${title(false)}\n\n${fence(file.path, whole.text)}`, part = false;
+      if (tokens(block) + 4 > limit) {
+        // A distant relative is only worth showing when it fits whole.
+        if (!file.named && !file.hits.size) continue;
+        const cut = excerpt({ ...file, text: whole.text }, limit - 40);
+        if (!cut) continue;
+        block = `${title(true)}\n\n${fence(file.path, cut)}`;
+        part = true;
+        if (tokens(block) + 4 > limit) continue;
+      }
+      secrets += whole.count;
+      room -= tokens(block) + 4;
+      chosen.push({ path: file.path, why: file.why, part, block, tokens: tokens(block) });
+    }
+    const message = [head, intro, ...chosen.map((c) => c.block), tail].join('\n\n') + '\n';
+    return { message, tokens: tokens(message), matched, secrets, hidden: hidden.map((f) => f.path), files: chosen.map(({ path, why, part, tokens }) => ({ path, why, part, tokens })) };
+  }
+
+  /** Keeps the number of lines, so that line numbers in the error stay true. */
+  function clean2(text) {
+    let count = 0;
+    const out = text.replace(SECRETS, (m) => (count++, HIDDEN + '\n'.repeat(m.split('\n').length - 1)));
+    return { text: out, count };
+  }
+
+  // ─── Zip ─────────────────────────────────────────────────────────────────
+
+  async function unzip(bytes) {
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    let end = bytes.length - 22;
+    while (end >= 0 && view.getUint32(end, true) !== 0x06054b50) end--;
+    if (end < 0) throw new Error('Ini bukan file zip yang bisa dibaca.');
+    const entries = [];
+    let at = view.getUint32(end + 16, true);
+    for (let i = view.getUint16(end + 10, true); i > 0; i--) {
+      if (at + 46 > bytes.length || view.getUint32(at, true) !== 0x02014b50) throw new Error('File zip ini rusak.');
+      const [method, packed, size, n, extra, comment, start] = [view.getUint16(at + 10, true), view.getUint32(at + 20, true), view.getUint32(at + 24, true), view.getUint16(at + 28, true), view.getUint16(at + 30, true), view.getUint16(at + 32, true), view.getUint32(at + 42, true)];
+      const path = new TextDecoder().decode(bytes.subarray(at + 46, at + 46 + n)).replace(/\\/g, '/');
+      if (!path.endsWith('/')) entries.push({ path, method, packed, size, start });
+      at += 46 + n + extra + comment;
+    }
+    const names = stripRoot(entries.map((e) => e.path));
+    const out = [];
+    for (const [i, e] of entries.entries()) {
+      if (!wanted(names[i], e.size) || (e.method !== 0 && e.method !== 8)) continue;
+      const from = e.start + 30 + view.getUint16(e.start + 26, true) + view.getUint16(e.start + 28, true);
+      let data = bytes.subarray(from, from + e.packed);
+      if (e.method === 8) data = new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+      const text = decode(data);
+      if (text !== null) out.push({ path: names[i], text });
+    }
+    return out;
+  }
+
+  /** null when the bytes are not text. */
+  function decode(bytes) {
+    if (bytes.subarray(0, 4000).includes(0)) return null;
+    return new TextDecoder().decode(bytes).replace(/\r\n/g, '\n');
+  }
+
+  const api = { build, rank, wanted, skipDir, stripRoot, unzip, decode, isSecretFile, tokens };
+  if (typeof module !== 'undefined') module.exports = api;
+  else root.Repomd = api;
+})(this);
+</script>
+<script>
+{
+  const $ = (id) => document.getElementById(id);
+  const state = { files: null, name: '', goal: 'error', budget: 15000 };
+  const LABELS = {
+    error: ['Tempel pesan error, atau ceritakan apa yang rusak', 'Contoh: TypeError: Cannot read properties of undefined (reading \'map\')\natau: tombol bayar diklik nggak terjadi apa-apa'],
+    fitur: ['Mau ditambah apa?', 'Contoh: tombol hapus di halaman keranjang, dengan tanya dulu sebelum dihapus'],
+    pindah: ['Sudah sampai mana, dan mau lanjut apa?', 'Contoh: halaman keranjang sudah jadi, tinggal pembayaran'],
+  };
+
+  const count = (n) => n.toLocaleString('id-ID');
+  function press(box, chosen) {
+    for (const b of box.children) b.setAttribute('aria-pressed', b === chosen);
+  }
+  function setGoal(goal) {
+    state.goal = goal;
+    press($('goals'), $('goals').querySelector(`[data-goal=${goal}]`));
+    [$('problemLabel').textContent, $('problem').placeholder] = LABELS[goal];
+    $('triedBox').hidden = goal !== 'error';
+  }
+  setGoal('error');
+
+  // ── Reading the project ──
+  function setFiles(files, name) {
+    if (!files.length) throw new Error('Nggak ada file kode di situ. Pilih folder utama proyeknya, yang berisi package.json atau folder src.');
+    Object.assign(state, { files, name });
+    $('loadError').textContent = '';
+    $('loaded').textContent = `${name} siap: ${count(files.length)} file terbaca.`;
+    $('result').hidden = true;
+    $('waiting').hidden = false;
+  }
+  async function load(work, name) {
+    $('loadError').textContent = '';
+    $('loaded').textContent = 'Membaca proyek…';
+    try {
+      setFiles(await work(), name);
+    } catch (e) {
+      state.files = null;
+      $('result').hidden = true;
+      $('waiting').hidden = false;
+      $('loaded').textContent = '';
+      $('loadError').textContent = e.message;
+    }
+  }
+  async function readAll(list) {
+    const paths = Repomd.stripRoot(list.map((f) => f.path));
+    const kept = list.map((f, i) => ({ file: f.file, path: paths[i] })).filter((f) => Repomd.wanted(f.path, f.file.size));
+    const out = [];
+    for (let i = 0; i < kept.length; i += 50) {
+      const part = await Promise.all(kept.slice(i, i + 50).map(async ({ file, path }) => ({ path, text: Repomd.decode(new Uint8Array(await file.arrayBuffer())) })));
+      out.push(...part.filter((f) => f.text !== null));
+      $('loaded').textContent = `Membaca proyek… ${count(out.length)} dari ${count(kept.length)} file`;
+    }
+    return out;
+  }
+  const readZip = (file) => load(async () => Repomd.unzip(new Uint8Array(await file.arrayBuffer())), file.name);
+
+  /** Walks a dropped folder and skips node_modules without opening it. */
+  async function walk(entry, prefix, out) {
+    if (entry.isFile) {
+      const file = await new Promise((ok, no) => entry.file(ok, no));
+      out.push({ file, path: prefix + entry.name });
+    } else if (!Repomd.skipDir(entry.name)) {
+      const reader = entry.createReader();
+      for (;;) {
+        const batch = await new Promise((ok, no) => reader.readEntries(ok, no));
+        if (!batch.length) break;
+        for (const child of batch) await walk(child, `${prefix}${entry.name}/`, out);
+      }
+    }
+  }
+
+  $('pickFolder').onclick = () => $('folder').click();
+  $('pickZip').onclick = () => $('zip').click();
+  $('folder').onchange = (e) => {
+    const list = [...e.target.files].map((file) => ({ file, path: file.webkitRelativePath || file.name }));
+    e.target.value = '';
+    if (list.length) load(() => readAll(list), list[0].path.split('/')[0]);
+  };
+  $('zip').onchange = (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (file) readZip(file);
+  };
+  const drop = $('drop');
+  for (const type of ['dragover', 'drop']) addEventListener(type, (e) => e.preventDefault());
+  drop.ondragover = () => drop.classList.add('over');
+  drop.ondragleave = () => drop.classList.remove('over');
+  drop.ondrop = (e) => {
+    drop.classList.remove('over');
+    const entries = [...e.dataTransfer.items].map((i) => i.webkitGetAsEntry?.()).filter(Boolean);
+    const file = e.dataTransfer.files[0];
+    if (entries.length === 1 && entries[0].isFile && /\.zip$/i.test(file.name)) return readZip(file);
+    if (entries.length) load(async () => {
+      const list = [];
+      for (const entry of entries) await walk(entry, '', list);
+      return readAll(list);
+    }, entries[0].name);
+  };
+
+  // ── The example ──
+  $('sample').onclick = () => {
+    const f = (path, text) => ({ path, text });
+    setGoal('error');
+    setFiles([
+      f('package.json', '{\n  "name": "warung-online",\n  "dependencies": { "react": "^18.3.1", "@supabase/supabase-js": "^2.45.0", "vite": "^5.4.0" }\n}'),
+      f('.env', 'VITE_SUPABASE_URL=https://contoh.supabase.co\nVITE_SUPABASE_ANON_KEY=contoh'),
+      f('src/App.tsx', "import { Cart } from './pages/Cart';\nimport { Login } from './pages/Login';\n\nexport default function App() {\n  return location.pathname === '/masuk' ? <Login /> : <Cart />;\n}\n"),
+      f('src/pages/Cart.tsx', "import { useCart } from '../hooks/useCart';\n\nexport function Cart() {\n  const { items } = useCart();\n  return (\n    <ul>\n      {items.map((item) => (\n        <li key={item.id}>{item.name}</li>\n      ))}\n    </ul>\n  );\n}\n"),
+      f('src/pages/Login.tsx', 'export function Login() {\n  return <form>Masuk</form>;\n}\n'),
+      f('src/hooks/useCart.ts', "import { useEffect, useState } from 'react';\nimport { supabase } from '../lib/supabase';\n\nexport function useCart() {\n  const [items, setItems] = useState();\n  useEffect(() => {\n    supabase.from('cart').select('*').then(({ data }) => setItems(data));\n  }, []);\n  return { items };\n}\n"),
+      f('src/lib/supabase.ts', "import { createClient } from '@supabase/supabase-js';\n\nexport const supabase = createClient(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_ANON_KEY);\n"),
+    ], 'Contoh warung-online');
+    $('problem').value = "TypeError: Cannot read properties of undefined (reading 'map')\n    at Cart (http://localhost:5173/src/pages/Cart.tsx:7:14)";
+    $('problemError').textContent = '';
+    $('make').click();
+  };
+
+  // ── Writing the message ──
+  $('goals').onclick = (e) => e.target.dataset.goal && setGoal(e.target.dataset.goal);
+  $('sizes').onclick = (e) => {
+    if (!e.target.dataset.size) return;
+    state.budget = Number(e.target.dataset.size);
+    press($('sizes'), e.target);
+    if (!$('result').hidden) make(false);
+  };
+  $('problem').oninput = () => ($('problemError').textContent = '');
+
+  function make(move) {
+    const problem = $('problem').value;
+    if (!state.files) return void ($('problemError').textContent = 'Masukkan proyekmu dulu di langkah 1.');
+    if (!problem.trim()) {
+      $('problemError').textContent = 'Kolom ceritanya masih kosong. Tempel error atau tulis satu kalimat.';
+      return $('problem').focus();
+    }
+    const r = Repomd.build({ files: state.files, goal: state.goal, problem, tried: state.goal === 'error' ? $('tried').value : '', budget: state.budget });
+    $('warn').textContent = r.matched ? '' : 'Belum ketemu petunjuk di ceritamu, jadi yang ikut cuma file utama. Hasilnya lebih tepat kalau kamu tempel pesan error lengkap atau sebut nama halamannya.';
+    const cleaned = r.secrets || r.hidden.length ? ` ${[r.secrets && `${r.secrets} rahasia dihapus`, r.hidden.length && `isi ${r.hidden.join(', ')} nggak ikut`].filter(Boolean).join(' dan ').replace(/^i/, 'I')}.` : '';
+    $('summary').textContent = `${r.files.length} dari ${count(state.files.length)} file ikut di pesan ini.${cleaned}`;
+    $('files').replaceChildren(...r.files.map((f) => {
+      const li = document.createElement('li'), name = document.createElement('b'), why = document.createElement('span');
+      li.className = 'f';
+      name.textContent = f.path;
+      why.textContent = f.why + (f.part ? ', diambil sebagian' : '');
+      li.append(name, why);
+      return li;
+    }));
+    $('message').value = r.message;
+    $('copied').textContent = '';
+    $('result').hidden = false;
+    $('waiting').hidden = true;
+    if (move) {
+      $('resultTitle').focus({ preventScroll: true });
+      $('resultTitle').scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    }
+  }
+  $('make').onclick = () => make(true);
+  $('copy').onclick = async () => {
+    const box = $('message');
+    let done = false;
+    try {
+      await navigator.clipboard.writeText(box.value);
+      done = true;
+    } catch {
+      box.closest('details').open = true;
+      box.select();
+      done = document.execCommand('copy');
+    }
+    $('copied').textContent = done ? 'Tersalin. Buka chat baru di AI pilihanmu, lalu tempel.' : 'Browser menolak menyalin otomatis. Teksnya sudah dipilih, tekan Ctrl+C.';
+  };
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#problem,#tried').forEach(e=>{was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b){e.value=b;for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))}})})</script>
+</body>
+</html>

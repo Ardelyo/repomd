@@ -61,6 +61,12 @@ jobs:
             benchmarks/RESULTS.md
             samples
 
+  bantu:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node --test bantu/engine.test.js
+
   api-image:
     runs-on: ubuntu-latest
     steps:
