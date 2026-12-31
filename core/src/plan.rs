@@ -233,16 +233,16 @@ fn pack(items: &mut [Item], room: usize) {
     let mut used = 0;
     items.iter_mut().for_each(|i| i.chosen = None);
 
-    // Breadth first: every file in its smallest form. If not even that fits, a file with
-    // a huge outline waits, and some room stays free for detail in the important files.
+    // Breadth first: every file in its smallest form. If not even that fits, code comes before
+    // documentation and settings, a file with a huge outline waits, and some room stays free
+    // for detail in the important files.
     let smallest: usize = items.iter().map(|i| i.variants[i.variants.len() - 1].tokens).sum();
-    let steps = if smallest <= room {
-        vec![(room, room)]
+    if smallest <= room {
+        add_smallest(items, &mut used, room, room, |_| true);
     } else {
-        vec![(room * 6 / 10, room / 40), (room * 7 / 10, room / 10)]
-    };
-    for (limit, largest) in steps {
-        add_smallest(items, &mut used, limit, largest);
+        add_smallest(items, &mut used, room * 6 / 10, room / 40, is_code);
+        add_smallest(items, &mut used, room * 6 / 10, room / 5, is_code);
+        add_smallest(items, &mut used, room * 7 / 10, room / 40, |_| true);
     }
 
     // Then depth: what the user asked about, signatures for all code, bodies, and last full text.
@@ -250,15 +250,21 @@ fn pack(items: &mut [Item], room: usize) {
     upgrade(items, &mut used, room, 3, is_code);
     upgrade(items, &mut used, room, 2, is_code);
     upgrade(items, &mut used, room, 1, |_| true);
-    add_smallest(items, &mut used, room, room);
+    add_smallest(items, &mut used, room, room, |_| true);
 }
 
 fn is_code(file: &ScoredFile) -> bool {
     matches!(file.role, FileRole::CoreLogic | FileRole::EntryPoint | FileRole::Interface | FileRole::Schema)
 }
 
-fn add_smallest(items: &mut [Item], used: &mut usize, limit: usize, largest: usize) {
-    for item in items.iter_mut().filter(|i| i.chosen.is_none()) {
+fn add_smallest(
+    items: &mut [Item],
+    used: &mut usize,
+    limit: usize,
+    largest: usize,
+    matches: impl Fn(&ScoredFile) -> bool,
+) {
+    for item in items.iter_mut().filter(|i| i.chosen.is_none() && (i.file.focused || matches(&i.file))) {
         let last = item.variants.len() - 1;
         let cost = item.variants[last].tokens;
         if *used + cost <= limit && (cost <= largest || item.file.focused) {
