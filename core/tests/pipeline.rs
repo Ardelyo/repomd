@@ -313,6 +313,23 @@ fn spare_budget_goes_to_the_most_important_files() {
 }
 
 #[test]
+fn source_code_is_not_pushed_out_by_documentation() {
+    let app: String = (0..110).map(|i| format!("def handler_{i}(request):\n    return {i}\n\n")).collect();
+    let page = format!("# Guide\n\n{}", "A paragraph that explains one part of the project.\n\n".repeat(30));
+    let mut files =
+        vec![("src/app.py".to_string(), app), ("src/run.py".to_string(), "from app import handler_1\n".to_string())];
+    files.extend((0..150).map(|i| (format!("docs/page{i}.md"), page.clone())));
+    let refs: Vec<(&str, &str)> = files.iter().map(|(a, b)| (a.as_str(), b.as_str())).collect();
+    let dir = repo(&refs);
+    let mut c = config(&dir, 1);
+    c.preset = None;
+    c.target_tokens = Some(8_000);
+    let stats = generate_with_stats(c).unwrap().stats;
+    let left_out: Vec<&str> = stats.omitted.iter().map(|o| o.path.as_str()).collect();
+    assert!(!left_out.contains(&"src/app.py"), "the only real module was left out for {} docs", stats.files_included);
+}
+
+#[test]
 fn outlines_list_routes_but_not_array_callbacks() {
     let js = "const list = items.map((x) => {\n  return x;\n});\nlist.forEach((x) => {\n  use(x);\n});\napp.get('/users', (req, res) => {\n  res.send(list);\n});\nfunction keep() {\n  return 1;\n}\n";
     let dir = repo(&[("server.js", js)]);
