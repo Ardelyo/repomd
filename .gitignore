@@ -3,7 +3,6 @@
 ## 🦀 Rust
 /target/
 **/*.rs.bk
-Cargo.lock
 
 ## 🐍 Python
 __pycache__/
@@ -20,9 +19,6 @@ htmlcov/
 *.log
 
 ## 📊 Benchmark & Reports
-# Keep results and UI, ignore raw generated charts and massive docs if they are transient
-# benchmark_results.json
-# benchmark_ui.html
 *.png
 *.jpg
 *.jpeg
@@ -30,12 +26,7 @@ htmlcov/
 *.svg
 *.docx
 *.pdf
-ultra_benchmark_dashboard.html
 
-# Allow official benchmark assets
-!/benchmarks/*.png
-!/benchmarks/*.docx
-!/benchmarks/benchmark_results.json
 !/docs/*.md
 
 ## 🌐 Web & Node
@@ -58,4 +49,5 @@ Thumbs.db
 ## 📝 Project Specific
 *.md
 !README.md
+!/benchmarks/RESULTS.md
 !repo.md
