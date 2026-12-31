@@ -51,7 +51,7 @@ Lalu jalankan `repomd` di folder proyekmu, dan wizard-nya akan memandu. Atau lan
 
 ## Lagi mentok karena error?
 
-Buka [`bantu/index.html`](bantu/) di browser, tanpa pasang apa-apa. Masukkan folder proyekmu, tempel errornya, dan dapat satu pesan siap kirim ke AI yang isinya cuma file yang berhubungan.
+Buka [halaman bantu repomd](https://ardelyo.github.io/repomd/bantu/) di browser, tanpa pasang apa-apa. Masukkan folder proyekmu, tempel errornya, dan dapat satu pesan siap kirim ke AI yang isinya cuma file yang berhubungan.
 
 ## Cara memilih isinya
 
